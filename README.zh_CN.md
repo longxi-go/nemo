@@ -35,20 +35,24 @@ go install github.com/longxi-go/nemo/cmd/nemoctl@latest
 
 ## 注释注解
 
-Nemo 定义一种类型注解：
+Nemo 使用 `github.com/longxi-go/gosr/pkg/annotation/props` 定义的可移植
+`ConfigurationProperties` Schema：
 
 | 注解 | 位置 | 作用 |
 | --- | --- | --- |
-| `// +nemo:config:prefix=app` | 命名配置结构体声明的正上方 | 生成绑定方法，并以 `app` 作为默认绑定前缀 |
+| `// +at:props:ConfigurationProperties:prefix=app` | 命名配置结构体声明的正上方 | 生成绑定方法，并以 `app` 作为默认绑定前缀 |
 
-前缀支持多层路径，例如 `// +nemo:config:prefix=company.platform.payment.database`。
+前缀支持多层路径，例如 `// +at:props:ConfigurationProperties:prefix=company.platform.payment.database`。
 对应的 YAML 和完整属性键见[多层前缀示例](docs/design/docs/annotations.zh.md#multi-level-prefixes)。
 
-`property`、`default`、`required` 是生成器读取的 Go 字段标签。
+`prefix` 必须显式提供；`prefix=""` 选择根路径。共享源码编译器验证全部可见注解，
+Nemo 为 `ConfigurationProperties` 生成 Binder；同一声明可以同时使用已知的 IoC 或自定义 Schema。
+内置注解也支持文件内别名和全限定的包路径／类型名引用；各种形式采用相同的定义身份和重复规则。
+`property`、`default`、`required` 仍是生成器读取的 Go 字段标签。
 在源码中声明注解和标签：
 
 ```go
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name string `required:"true"`
     Port int    `default:"8080"`
@@ -61,6 +65,10 @@ type Config struct {
 nemoctl generate --roots ./...
 nemoctl check --roots ./...
 ```
+
+生成器将绑定方法写入 `zz_nemo.gen.go`，并在带构建标签的
+`zz_annotations.import.gen.go` 中保留 Schema 源码依赖。
+同一包同时使用 IoC 时，两者共享这份导入文件。分发包时应包含这两个文件。
 
 通过 `binding.Bind[Config](snapshot, "")` 绑定配置；空前缀采用注解中的 `app`。
 [快速开始](docs/design/docs/quick-start.zh.md)提供完整程序；

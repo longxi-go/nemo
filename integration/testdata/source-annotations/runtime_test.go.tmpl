@@ -1,0 +1,44 @@
+package consumer
+
+import (
+	"context"
+	"testing"
+
+	gosr "github.com/longxi-go/gosr/pkg/environment"
+	"github.com/longxi-go/nemo/pkg/binding"
+	"github.com/longxi-go/nemo/pkg/environment"
+	"github.com/longxi-go/nemo/pkg/maptypes"
+	"github.com/longxi-go/nemo/pkg/source"
+)
+
+func TestSourceAnnotationBinding(t *testing.T) {
+	properties, err := source.NewMap("fixture", maptypes.ValueMap{
+		"name":                          gosr.String("root"),
+		"company.platform.service.port": gosr.String("9091"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := environment.New(context.Background(), environment.WithProviders(source.Static(properties)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := binding.Bind[Root](env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.PropertyPrefix() != "" || root.Port != 8080 || root.Name != "root" || root.Ignored != "" {
+		t.Fatalf("root binding = %+v", root)
+	}
+	deep, err := binding.Bind[Deep](env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deep.PropertyPrefix() != "company.platform.service" || deep.Port != 9091 {
+		t.Fatalf("deep binding = %+v", deep)
+	}
+	related, err := binding.Bind[Related](env, "")
+	if err != nil || related.Port != 9091 {
+		t.Fatalf("related grouped binding = %+v, %v", related, err)
+	}
+}

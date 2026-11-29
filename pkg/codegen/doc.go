@@ -13,8 +13,12 @@
 // limitations under the License.
 
 // Package codegen generates configuration binding methods and validates their
-// output. Controller-tools parses +nemo:config:prefix markers; AST and Go type
-// analysis validate named, non-generic configuration structs and their field tags.
+// output. The Gosr source compiler validates ConfigurationProperties annotations;
+// AST and Go type analysis validate named, non-generic structs and their field tags.
+// Gosr standard builtins support shorthand; explicit aliases and full references
+// resolve to the same identity. Options.Builtins supplies additional framework
+// catalogs when generators share source containing their builtin shorthand.
+// Registration validates metadata without activating another domain processor.
 // Temporary method stubs permit calls to not-yet-generated methods during type
 // analysis. Unrelated type errors fail generation.
 //
@@ -38,8 +42,9 @@
 // mode do not modify source or module metadata. Package loading uses readonly
 // module mode. Dependencies and the module cache are not output destinations.
 //
-// Only regular files with the standard nemo-generated header may be replaced;
-// handwritten files and symlinks are rejected. Removing a final annotation replaces
+// Replacement requires regular files with canonical leading generated notices:
+// binding output uses the nemo notice, and shared annotation imports use the
+// gosr notice. Handwritten files and symlinks are rejected. Removing a final annotation replaces
 // owned output with a package-only generated file after validation removes obsolete
 // methods. Check mode rejects stale methods until regeneration. Generated source
 // is formatted with golayout before validation and writing.

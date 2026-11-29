@@ -25,6 +25,6 @@
 // and decoder expressions supply structural layout before the formatter runs.
 // Shared codegen packages own imports, artifact snapshots, diagnostic causes,
 // strict templates and filesystem commit. The separate gosr/tools module owns
-// copied package-loading inputs and controller-tools comment adaptation.
-// Domain schemas, models and module/discovery policy remain in this package.
+// copied package-loading inputs and source annotation compilation. Portable
+// schemas come from Gosr; binding models and module/discovery policy remain here.
 package compiler

@@ -1,11 +1,12 @@
 # 注释注解
 
-Nemo 使用 controller-tools marker 语法选择需要生成配置绑定方法的类型。
-`nemoctl` 在应用运行前读取这些注释和 Go 字段标签；运行时绑定调用生成的 Go 方法。
+Nemo 通过 Gosr 源码 Schema 注解选择需要生成配置绑定方法的类型。
+`nemoctl` 使用共享源码编译器解析定义、验证用法，再生成绑定方法。
+Schema 发现不执行应用代码；运行时绑定调用生成的 Go 方法。
 
 ```mermaid
 flowchart TB
-    A["// +nemo:config:prefix=app"] --> G["nemoctl generate"]
+    A["// +at:props:ConfigurationProperties:prefix=app"] --> G["nemoctl generate"]
     T["property / default / required 标签"] --> G
     G --> O["zz_nemo.gen.go<br/>BindProperties / PropertyPrefix"]
     O --> B["binding.Bind[Config](snapshot, prefix)"]
@@ -14,14 +15,16 @@ flowchart TB
 
 ## 支持的注解 {#annotations}
 
-| 注解 | 目标 | 参数 | 生成方法 |
+| 注解 | 目标 | 属性 | 生成方法 |
 | --- | --- | --- | --- |
-| `+nemo:config:prefix=<prefix>` | 命名、非泛型的结构体声明 | 字符串；非空值必须是合法的 gosr 属性键 | `BindProperties` 和 `PropertyPrefix` |
+| `+at:props:ConfigurationProperties:prefix=<prefix>` | 命名、非泛型的结构体声明 | 必需的字符串；显式空值表示根路径，非空值必须是合法的 gosr 属性键 | `BindProperties` 和 `PropertyPrefix` |
 
-这是 Nemo 唯一的注释注解。将它写入类型文档注释，放在声明的正上方：
+Schema 定义位于 `github.com/longxi-go/gosr/pkg/annotation/props`，
+`props` 内置目录注册该包中的 `ConfigurationProperties`。`prefix` 没有默认值，也不支持整值简写。
+将注解写入类型文档注释，放在声明的正上方：
 
 ```go
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name     string   `property:"name" required:"true"`
     Port     int      `property:"http.port" default:"8080"`
@@ -41,8 +44,91 @@ type Database struct {
 显式传入空字符串，可生成默认绑定根路径的 Binder：
 
 ```go
-// +nemo:config:prefix=""
+// +at:props:ConfigurationProperties:prefix=""
 ```
+
+## 源码 Schema 与文件内导入 {#source-schemas}
+
+`+at:` 应用 Schema。短名与显式限定的引用解析为相同的包路径/类型身份，
+同时使用两种拼写仍会触发重复注解诊断。注解导入为当前源码文件绑定别名：
+
+```go
+// +annotation:import:alias=cfg,path="github.com/longxi-go/gosr/pkg/annotation/props"
+package settings
+
+// +at:props:cfg.ConfigurationProperties:prefix=app
+type Config struct {
+    Port int `default:"8080"`
+}
+```
+
+别名只在该文件内有效，与解析字段类型、Go 类型表达式的普通 Go 导入相互独立。
+也可以使用完整 Schema 路径：
+`+at:props:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app`。
+
+| 形式 | 等价引用（均使用 `prefix=app`） |
+| --- | --- |
+| 内置简写 | `+at:props:ConfigurationProperties:prefix=app` |
+| 命名空间与文件内别名 | `+at:props:cfg.ConfigurationProperties:prefix=app` |
+| 文件内别名 | `+at:cfg.ConfigurationProperties:prefix=app` |
+| 全限定引用 | `+at:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app` |
+
+同一声明选择一种形式即可。一个内置命名空间可以包含多个框架包的定义。
+Nemo 包含 Gosr 标准目录（包括 `http`），无需额外配置即可校验
+`gosr/pkg/annotation/http` 中的声明。`Request`、`Get` 等简写与完整 Mapping 名称
+共用身份和校验规则；Nemo 只为配置根生成绑定代码。
+`pkg/codegen.Options.Builtins` 接收附加框架绑定。
+多个生成器处理含有附加内置简写的源码时，应向各生成器提供相同目录。
+显式别名和全限定引用无须注册到内置目录。未知简写或冲突绑定会报错；
+注册目录不会启用其他框架的行为。
+
+自定义包通过命名、非泛型的 Go 结构体声明 Schema。最小元数据使用
+`github.com/longxi-go/gosr/pkg/annotation/meta` 中的 `Definition`、`Target`、
+`Attribute`，需要重复应用时再使用 `Repeatable`。例如，在 `example.com/app`
+模块的 `schema/audited.go` 中保存以下定义：
+
+```go
+package schema
+
+// Audited declares source metadata for application tooling.
+// +at:annotation:Definition
+// +at:annotation:Target={struct}
+type Audited struct {
+    // +at:annotation:Attribute:name=label
+    Label string
+
+    // +at:annotation:Attribute:name=enabled,default=false
+    Enabled bool
+}
+```
+
+属性类型由字段的 Go 类型决定，默认要求显式提供属性。`optional=true` 允许省略并保留缺失状态，
+不会补造零值；静态 `default` 仅填充省略的值。显式 false、零、空字符串和空列表仍是已提供值。
+只有显式命名为 `value` 的属性支持整值简写。`Target` 描述语义声明位置，接收者方法和接口方法
+均属于 method，不暴露原始 AST 字段分类。嵌入不会继承属性或注解。
+`Repeatable` 允许重复应用，但不放宽使用方的唯一性约束。
+
+配置声明可以同时使用可移植注解与自定义注解：
+
+```go
+// +annotation:import:alias=audit,path="example.com/app/schema"
+package settings
+
+// +at:props:ConfigurationProperties:prefix=app
+// +at:ioc:Component
+// +at:audit.Audited:label=settings,enabled=false
+type Config struct {
+    Port int `default:"8080"`
+}
+```
+
+Nemo 验证已知的其他领域注解，仅生成配置 Binder；IoC 单独处理注册元数据。
+配置绑定与 Bean 构造仍由应用显式调用，配置注解本身不会注册或初始化 Bean。
+即使对应领域处理器未运行，未知的定义、别名或属性也会使验证失败。
+
+生成前，Schema 包必须能够通过选定的模块、工作区或 vendor 配置解析。
+仅在注释中引用的依赖仍应使用常规 Go 模块命令添加并解析。
+生成的依赖源码为后续 `go mod tidy` 保留这些导入；Schema 源码加载不执行其 `init` 函数。
 
 ## 多层前缀 {#multi-level-prefixes}
 
@@ -50,7 +136,7 @@ type Database struct {
 `company.platform.payment.database` 下的配置：
 
 ```go
-// +nemo:config:prefix=company.platform.payment.database
+// +at:props:ConfigurationProperties:prefix=company.platform.payment.database
 type DatabaseConfig struct {
     Host string `property:"host" required:"true"`
     Port int    `property:"port" default:"5432"`
@@ -107,7 +193,10 @@ nemoctl generate --roots ./...
 nemoctl check --roots ./...
 ```
 
-包含注解类型的选中包会生成 `zz_nemo.gen.go`，应将它与配置声明一起提交。
+包含配置声明的选中包会在 `zz_nemo.gen.go` 中生成绑定方法。
+配套的 `zz_annotations.import.gen.go` 使用 `annotation_dependencies` 构建标签保留已使用的
+Schema 导入，并记录源码摘要。该文件与 IoC 等 Gosr 源码编译器使用方共享；
+各生成器读取包的完整注解集合。应将这两个文件与配置声明一起分发。
 依赖包发布自己的生成方法；应用生成过程不写入依赖包或模块缓存。
 
 获取环境快照后，在绑定调用中选择前缀：
@@ -119,7 +208,7 @@ nemoctl check --roots ./...
 | `config.BindProperties(snapshot, "")` | 根路径；直接调用不采用注解的默认前缀 |
 | `config.BindProperties(snapshot, "service")` | 显式指定的 `service` |
 
-修改注解、标签或参与绑定的字段后，需要重新生成。
+修改注解、已使用的 Schema 源码、标签或参与绑定的字段后，需要重新生成。
 `nemoctl check` 报告过期生成文件，不会重写文件。
 包选择、输出所有权和失败行为见[代码生成](generation.md)。
 
@@ -144,10 +233,12 @@ go generate ./...
 
 | 声明 | 生成器行为 |
 | --- | --- |
-| 在包、函数或字段上放置 `+nemo:config:prefix` | 拒绝位置不正确的注解 |
-| 未知 `+nemo:` 名称，包括单独的 `+nemo:config` | 拒绝未知注解 |
+| 在包、函数或字段上放置 `+at:props:ConfigurationProperties:prefix` | 拒绝位置不正确的注解 |
+| 缺少 `prefix`、未知内置注解/Schema/别名/属性，或重复的规范身份应用 | 返回带源码位置的诊断 |
+| 已移除的 `+nemo:` 拼写 | 拒绝；使用源码 Schema 语法 |
 | 为类型别名、泛型类型或非结构体类型添加注解 | 拒绝该声明 |
 | 非法属性键、格式错误或重复的字段标签、基础类型字段的非法默认值 | 拒绝生成 |
 
 注解只选择 `--roots` 匹配包中的类型，不会触发运行时包扫描。
-移除包内最后一个注解后，需要重新生成，从生成文件中移除过期方法。
+移除包内最后一个注解后，需要重新生成，以清除已有生成文件中的过时方法和 Schema 导入。
+分组类型声明的文档注释适用于其中每个结构体；需要不同前缀时应分别声明类型。

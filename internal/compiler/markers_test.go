@@ -15,59 +15,44 @@
 package compiler
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
+	"go/parser"
+	"go/token"
 	"testing"
 
-	"github.com/longxi-go/gosr/tools/pkg/annotation"
-	"sigs.k8s.io/controller-tools/pkg/markers"
+	core "github.com/longxi-go/gosr/pkg/annotation"
 )
 
-func TestRejectUnconsumedConfigurationMarkers(t *testing.T) {
-	for _, scenario := range []struct {
-		name   string
-		source string
-	}{
-		{
-			"package",
-			"// +nemo:config:prefix=app\npackage fixture\ntype Config struct{}\n",
-		},
-		{
-			"function",
-			"package fixture\n// +nemo:config:prefix=app\nfunc Configure() {}\n",
-		},
-		{
-			"field",
-			"package fixture\n// +nemo:config:prefix=app\ntype Config struct {\n// +nemo:config:unknown\nValue int\n}\n",
-		},
-		{
-			"unknown type marker",
-			"package fixture\n// +nemo:config:unknown\ntype Config struct{}\n",
-		},
-		{
-			"unknown namespace",
-			"package fixture\n// +nemo:unknown\ntype Config struct{}\n",
-		},
-	} {
-		t.Run(scenario.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "config.go")
-			if err := os.WriteFile(path, []byte(scenario.source), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			registry, err := annotation.New(annotationPrefix, []annotation.Definition{
-				{
-					Name:   configPrefixMarker,
-					Target: markers.DescribesType,
-					Sample: "",
-				},
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := scanDeclarations([]string{path}, registry); err == nil || !strings.Contains(err.Error(), "unknown or misplaced marker") {
-				t.Fatalf("configuration marker was silently ignored: %v", err)
-			}
-		})
+func TestAnnotationTargetsPreserveSemanticSites(t *testing.T) {
+	source := `// package
+package fixture
+// struct
+type Config struct {
+ // field
+ Value int
+}
+// interface
+type Listener interface {
+ // interface method
+ Listen()
+}
+// function
+func Configure() {}
+// method
+func (*Config) Bind() {}
+type Other struct{} // trailing
+`
+	file, err := parser.ParseFile(token.NewFileSet(), "config.go", source, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets := annotationTargets(file)
+	want := []core.Target{"", core.StructTarget, core.FieldTarget, core.InterfaceTarget, core.MethodTarget, core.FunctionTarget, core.MethodTarget, ""}
+	if len(file.Comments) != len(want) {
+		t.Fatalf("comments = %d", len(file.Comments))
+	}
+	for i, group := range file.Comments {
+		if got := targets[group]; got != want[i] {
+			t.Fatalf("%s target = %s, want %s", group.Text(), got, want[i])
+		}
 	}
 }

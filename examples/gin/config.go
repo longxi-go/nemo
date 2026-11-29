@@ -15,7 +15,7 @@
 package main
 
 // Config is rebound from one immutable generation for each HTTP request.
-// +nemo:config:prefix=company.platform.service
+// +at:props:ConfigurationProperties:prefix=company.platform.service
 type Config struct {
 	Name    string `required:"true"`
 	Address string `required:"true"`

@@ -8,7 +8,7 @@ import (
 
 type Duration = time.Duration
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
 	Value struct {
 		Port    int      `default:"8080"`
@@ -26,7 +26,7 @@ type Server struct {
 	Name string `default:"server"`
 }
 
-// +nemo:config:prefix=required
+// +at:props:ConfigurationProperties:prefix=required
 type Required struct {
 	Nested struct {
 		Name string `required:"true"`

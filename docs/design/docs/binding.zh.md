@@ -26,7 +26,7 @@ flowchart TB
 配置声明由类型注解和 Go 字段标签组成：
 
 ```go
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name    string        `property:"name" required:"true"`
     Port    int           `property:"port" default:"8080"`

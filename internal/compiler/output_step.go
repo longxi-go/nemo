@@ -19,8 +19,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	fileoutput "github.com/longxi-go/gosr/pkg/codegen/output"
+	"github.com/longxi-go/gosr/tools/pkg/annotation"
 )
 
 const (
@@ -62,6 +64,9 @@ func finishGeneration(ctx context.Context, g *generation) error {
 	})
 }
 
-func ownsGeneratedOutput(_ string, current []byte) bool {
-	return bytes.HasPrefix(current, []byte(generatedHeader))
+func ownsGeneratedOutput(path string, current []byte) bool {
+	if filepath.Base(path) == annotationDependencyFileName {
+		return annotation.DependencyGenerator.Owns(current)
+	}
+	return generatorID.Owns(current)
 }

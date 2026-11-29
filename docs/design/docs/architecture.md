@@ -27,7 +27,10 @@ and profile policy are described in
 
 The compiler is a build-time subsystem. It reuses gosr mechanisms for package
 loading, annotation parsing, pipelines, diagnostics, templates and staged output.
-Annotation schemas, semantic models and module/output policy are defined by nemo.
+Gosr owns portable annotation schemas and the shared source compiler. Nemo owns
+configuration binding analysis, field tags, semantic models and module/output
+policy. File-local annotation references resolve without executing application
+code; tagged dependency source retains schema modules and source freshness.
 `gosr/tools` is a separately versioned module. golayout provides Go formatting and
 source-header handling.
 The [generation guide](generation.md) describes the compiler pipeline and output policy.

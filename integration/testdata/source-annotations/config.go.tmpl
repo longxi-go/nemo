@@ -1,0 +1,36 @@
+package consumer
+
+import (
+	gosr "github.com/longxi-go/gosr/pkg/environment"
+	_ "github.com/longxi-go/nemo/pkg/binding"
+)
+
+// +at:props:ConfigurationProperties:prefix=""
+// +at:ioc:Component
+type Root struct {
+	Port    int    `property:"port" default:"8080"`
+	Name    string `property:"name" required:"true"`
+	Ignored string `property:"-"`
+}
+
+// +at:props:ConfigurationProperties:prefix=company.platform.service
+type (
+	Deep struct {
+		Port int `property:"port" default:"9090"`
+	}
+
+	Related struct {
+		Port int `property:"port" default:"9092"`
+	}
+)
+
+// +at:ioc:Bean
+func NewRoot() *Root {
+	return new(Root)
+}
+
+var _ gosr.Bindable = (*Root)(nil)
+
+var _ interface {
+	PropertyPrefix() string
+} = (*Deep)(nil)

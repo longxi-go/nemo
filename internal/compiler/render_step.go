@@ -21,5 +21,9 @@ import (
 func renderGeneration(_ context.Context, g *generation) error {
 	var err error
 	g.outputs, err = renderModels(g.models)
-	return err
+	if err != nil {
+		return err
+	}
+	g.outputs = append(g.outputs, g.analysis.annotationOutputs...)
+	return nil
 }

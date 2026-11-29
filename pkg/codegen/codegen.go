@@ -17,14 +17,18 @@ package codegen
 import (
 	"context"
 
+	core "github.com/longxi-go/gosr/pkg/annotation"
+
 	"github.com/longxi-go/nemo/internal/compiler"
 )
 
 // Options selects caller-owned packages; Check rejects stale output without writes.
 type Options struct {
-	Dir   string
-	Roots []string
-	Check bool
+	// Builtins adds framework-provided shorthand bindings without changing canonical identities.
+	Builtins []core.Builtin
+	Dir      string
+	Roots    []string
+	Check    bool
 }
 
 // File describes a selected package output and its annotated types.
@@ -51,9 +55,10 @@ func Inspect(ctx context.Context, options Options) (Report, error) {
 
 func run(ctx context.Context, options Options, inspect bool) (Report, error) {
 	result, err := compiler.Run(ctx, compiler.Options{
-		Dir:   options.Dir,
-		Roots: options.Roots,
-		Check: options.Check,
+		Builtins: options.Builtins,
+		Dir:      options.Dir,
+		Roots:    options.Roots,
+		Check:    options.Check,
 	}, inspect)
 	report := Report{
 		Files: make([]File, 0, len(result.Files)),

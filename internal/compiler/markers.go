@@ -21,16 +21,16 @@ import (
 	"go/token"
 	"path/filepath"
 
+	core "github.com/longxi-go/gosr/pkg/annotation"
 	gosr "github.com/longxi-go/gosr/pkg/environment"
 	"github.com/longxi-go/gosr/tools/pkg/annotation"
-	"github.com/longxi-go/nemo/pkg/maptypes"
-	"sigs.k8s.io/controller-tools/pkg/markers"
 )
 
 const (
 	configMustBeAStructFormat             = "%s: config %s must be a struct"
 	genericOrAliasConfigUnsupportedFormat = "%s: generic or alias config %s unsupported"
 	invalidConfigPrefixFormat             = "%s: invalid config prefix"
+	configMustBePackageLevelFormat        = "%s: ConfigurationProperties requires a package-level struct"
 )
 
 type scannedSource struct {
@@ -38,75 +38,119 @@ type scannedSource struct {
 	names        []string
 }
 
-func scanDeclarations(files []string, registry *annotation.Registry) (scannedSource, error) {
+func scanDeclarations(files []string, compiler *annotation.SourceCompiler) (scannedSource, error) {
 	var source scannedSource
 	for _, path := range files {
-		if filepath.Base(path) == generatedFileName {
+		if isGeneratedFileName(filepath.Base(path)) {
 			continue
 		}
 		fs := token.NewFileSet()
-		file, err := parser.ParseFile(fs, path, nil, parser.ParseComments)
+		input, err := parser.ParseFile(fs, path, nil, parser.ParseComments)
 		if err != nil {
 			return source, err
 		}
-		consumed := make(maptypes.Map[*ast.CommentGroup, bool])
-		for _, node := range file.Decls {
-			if function, ok := node.(*ast.FuncDecl); ok && function.Recv == nil {
-				source.names = append(source.names, function.Name.Name)
+		file, err := compiler.File(fs, input)
+		if err != nil {
+			return source, err
+		}
+		targets := annotationTargets(input)
+		for _, comments := range input.Comments {
+			usages, err := file.Parse(comments, targets[comments])
+			if err != nil {
+				return source, err
 			}
-			gen, ok := node.(*ast.GenDecl)
-			if !ok {
-				continue
-			}
-			for _, spec := range gen.Specs {
-				switch spec := spec.(type) {
-				case *ast.TypeSpec:
-					source.names = append(source.names, spec.Name.Name)
-				case *ast.ValueSpec:
-					for _, name := range spec.Names {
-						source.names = append(source.names, name.Name)
-					}
+			for _, usage := range usages {
+				if usage.Definition != (core.Identity{
+					PackagePath: configurationSchemaPackage,
+					Name:        configurationSchemaName,
+				}) {
+					continue
 				}
-			}
-			if gen.Tok != token.TYPE {
-				continue
-			}
-			for _, spec := range gen.Specs {
-				ts := spec.(*ast.TypeSpec)
-				comments := annotation.TypeComments(gen, ts)
-				consumed[comments] = true
-				values, err := registry.Parse(fs, comments, markers.DescribesType)
+				declarations, err := configurationDeclarations(input, comments, usage)
 				if err != nil {
 					return source, err
 				}
-				for _, value := range values {
-					prefix := value.Value
-					if text := prefix.(string); text != "" {
-						if err := gosr.ValidateKey(text); err != nil {
-							return source, fmt.Errorf(invalidConfigPrefixFormat, path)
-						}
+				source.declarations = append(source.declarations, declarations...)
+			}
+		}
+		source.names = append(source.names, sourceNames(input)...)
+	}
+	return source, nil
+}
+
+func configurationDeclarations(file *ast.File, comments *ast.CommentGroup, usage core.Usage) ([]declaration, error) {
+	var declarations []declaration
+	for _, node := range file.Decls {
+		gen, ok := node.(*ast.GenDecl)
+		if !ok || gen.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			candidate := spec.(*ast.TypeSpec)
+			if annotation.TypeComments(gen, candidate) != comments {
+				continue
+			}
+			selected, err := configurationDeclaration(candidate, usage)
+			if err != nil {
+				return nil, err
+			}
+			declarations = append(declarations, selected)
+		}
+	}
+	if len(declarations) == 0 {
+		return nil, fmt.Errorf(configMustBePackageLevelFormat, usage.Position)
+	}
+	return declarations, nil
+}
+
+func configurationDeclaration(selected *ast.TypeSpec, usage core.Usage) (declaration, error) {
+	if selected.TypeParams != nil || selected.Assign.IsValid() {
+		return declaration{}, fmt.Errorf(genericOrAliasConfigUnsupportedFormat, usage.Position, selected.Name)
+	}
+	if _, ok := selected.Type.(*ast.StructType); !ok {
+		return declaration{}, fmt.Errorf(configMustBeAStructFormat, usage.Position, selected.Name)
+	}
+	var prefix string
+	for _, attr := range usage.Attributes {
+		if attr.Name == configurationPrefixAttribute {
+			prefix, _ = attr.Value.Scalar()
+		}
+	}
+	if prefix != "" {
+		if err := gosr.ValidateKey(prefix); err != nil {
+			return declaration{}, fmt.Errorf(invalidConfigPrefixFormat, usage.Position)
+		}
+	}
+	return declaration{
+		name:   selected.Name.Name,
+		prefix: prefix,
+	}, nil
+}
+
+func sourceNames(file *ast.File) []string {
+	var names []string
+	for _, node := range file.Decls {
+		switch node := node.(type) {
+		case *ast.FuncDecl:
+			if node.Recv == nil {
+				names = append(names, node.Name.Name)
+			}
+		case *ast.GenDecl:
+			for _, spec := range node.Specs {
+				switch spec := spec.(type) {
+				case *ast.TypeSpec:
+					names = append(names, spec.Name.Name)
+				case *ast.ValueSpec:
+					for _, name := range spec.Names {
+						names = append(names, name.Name)
 					}
-					if ts.TypeParams != nil || ts.Assign.IsValid() {
-						return source, fmt.Errorf(genericOrAliasConfigUnsupportedFormat, path, ts.Name)
-					}
-					if _, ok := ts.Type.(*ast.StructType); !ok {
-						return source, fmt.Errorf(configMustBeAStructFormat, path, ts.Name)
-					}
-					source.declarations = append(source.declarations, declaration{
-						name:   ts.Name.Name,
-						prefix: prefix.(string),
-					})
 				}
 			}
 		}
-		for _, comments := range file.Comments {
-			if consumed[comments] {
-				continue
-			}
-			if _, err := registry.Parse(fs, comments, markers.DescribesField); err != nil {
-				return source, err
-			}
-		}
 	}
-	return source, nil
+	return names
+}
+
+func isGeneratedFileName(name string) bool {
+	return name == generatedFileName || name == annotationDependencyFileName
 }

@@ -14,11 +14,15 @@
 
 package compiler
 
+import core "github.com/longxi-go/gosr/pkg/annotation"
+
 // Options controls only explicitly selected writable package roots.
 type Options struct {
-	Dir   string
-	Roots []string
-	Check bool
+	// Builtins adds framework-provided shorthand bindings without changing canonical identities.
+	Builtins []core.Builtin
+	Dir      string
+	Roots    []string
+	Check    bool
 }
 
 // File describes deterministic output without exposing compiler implementation state.

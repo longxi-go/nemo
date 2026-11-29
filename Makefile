@@ -81,7 +81,7 @@ vet:
 lint:
 	$(GOLANGCI_LINT) run --timeout=10m
 verify-mod:
-	$(GO) mod tidy -diff
+	python3 scripts/workspace_modules.py $(if $(strip $(WORKSPACE)),--workspace "$(abspath $(WORKSPACE))",)
 generate:
 	$(GO) run ./cmd/nemoctl generate --roots ./examples/config/...
 check-generated:

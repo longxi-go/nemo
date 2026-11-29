@@ -49,7 +49,7 @@ func TestExternalFirstGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Files) != 2 {
+	if len(report.Files) != 4 {
 		t.Fatal(report)
 	}
 	generated := filepath.Join(dir, "zz_nemo.gen.go")

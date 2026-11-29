@@ -1,0 +1,26 @@
+// +annotation:import:alias=local,path="consumer"
+package consumer
+
+import (
+	gosr "github.com/longxi-go/gosr/pkg/environment"
+	_ "github.com/longxi-go/nemo/pkg/binding"
+)
+
+// +at:annotation:Definition
+// +at:annotation:Target={struct}
+type Audited struct {
+	// +at:annotation:Attribute:name=label
+	Label string
+}
+
+// +at:local.Audited:label=local
+// +at:props:ConfigurationProperties:prefix=app
+type Config struct {
+	Port int `property:"port" default:"8080"`
+}
+
+var _ gosr.Bindable = (*Config)(nil)
+
+func Configure(resolver gosr.PropertyResolver) error {
+	return new(Config).BindProperties(resolver, "app")
+}

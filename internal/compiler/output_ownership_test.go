@@ -26,41 +26,43 @@ import (
 
 func TestAllModesRejectSymlinkOutput(t *testing.T) {
 	t.Setenv("GOWORK", "off")
-	for _, mode := range []string{"generate", "check", "inspect"} {
-		t.Run(mode, func(t *testing.T) {
-			dir := t.TempDir()
-			fixtureFiles := maptypes.StringMap[string]{
-				"go.mod":    "module fixture\ngo 1.27.0\n",
-				"config.go": "package fixture\n",
-			}
-			for name, content := range fixtureFiles {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+	for _, name := range []string{generatedFileName, annotationDependencyFileName} {
+		for _, mode := range []string{"generate", "check", "inspect"} {
+			t.Run(name+"/"+mode, func(t *testing.T) {
+				dir := t.TempDir()
+				fixtureFiles := maptypes.StringMap[string]{
+					"go.mod":    "module fixture\ngo 1.27.0\n",
+					"config.go": "package fixture\n",
+				}
+				for name, content := range fixtureFiles {
+					if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				target := filepath.Join(t.TempDir(), "generated.go")
+				original := generatedHeader + "package fixture\n"
+				if err := os.WriteFile(target, []byte(original), 0o600); err != nil {
 					t.Fatal(err)
 				}
-			}
-			target := filepath.Join(t.TempDir(), "generated.go")
-			original := generatedHeader + "package fixture\n"
-			if err := os.WriteFile(target, []byte(original), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			path := filepath.Join(dir, generatedFileName)
-			if err := os.Symlink(target, path); err != nil {
-				t.Fatal(err)
-			}
-			_, err := Run(context.Background(), Options{
-				Dir:   dir,
-				Check: mode == "check",
-			}, mode == "inspect")
-			if err == nil || !strings.Contains(err.Error(), "not a regular file") {
-				t.Fatalf("%s accepted symlink output: %v", mode, err)
-			}
-			actual, err := os.ReadFile(target)
-			if err != nil || string(actual) != original {
-				t.Fatalf("%s changed symlink target: %v", mode, err)
-			}
-			if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
-				t.Fatalf("%s replaced symlink: %v", mode, err)
-			}
-		})
+				path := filepath.Join(dir, name)
+				if err := os.Symlink(target, path); err != nil {
+					t.Fatal(err)
+				}
+				_, err := Run(context.Background(), Options{
+					Dir:   dir,
+					Check: mode == "check",
+				}, mode == "inspect")
+				if err == nil || !strings.Contains(err.Error(), "not a regular file") {
+					t.Fatalf("%s accepted symlink output: %v", mode, err)
+				}
+				actual, err := os.ReadFile(target)
+				if err != nil || string(actual) != original {
+					t.Fatalf("%s changed symlink target: %v", mode, err)
+				}
+				if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+					t.Fatalf("%s replaced symlink: %v", mode, err)
+				}
+			})
+		}
 	}
 }

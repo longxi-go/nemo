@@ -30,5 +30,5 @@ func ExampleInspect() {
 		panic(err)
 	}
 	fmt.Println(len(report.Files), report.Files[0].Types)
-	// Output: 1 [Config]
+	// Output: 2 [Config]
 }

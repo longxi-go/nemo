@@ -25,10 +25,11 @@ type declaration struct {
 }
 
 type analysis struct {
-	packages     []*packages.Package
-	declarations maptypes.StringMap[[]declaration]
-	owned        maptypes.StringBoolMap
-	overlay      maptypes.StringBytesMap
+	packages          []*packages.Package
+	declarations      maptypes.StringMap[[]declaration]
+	owned             maptypes.StringBoolMap
+	overlay           maptypes.StringBytesMap
+	annotationOutputs []output
 }
 
 // generation stores the semantic models and rendered output for one compiler

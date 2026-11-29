@@ -38,22 +38,28 @@ same nemo module version for the application and `nemoctl`.
 
 ## Comment annotations
 
-Nemo defines one type annotation:
+Nemo uses the portable `ConfigurationProperties` schema declared in
+`github.com/longxi-go/gosr/pkg/annotation/props`:
 
 | Annotation | Placement | Effect |
 | --- | --- | --- |
-| `// +nemo:config:prefix=app` | Immediately above a named configuration struct | Generate binding methods with `app` as the default binding prefix |
+| `// +at:props:ConfigurationProperties:prefix=app` | Immediately above a named configuration struct | Generate binding methods with `app` as the default binding prefix |
 
 Prefixes support multiple levels, such as
-`// +nemo:config:prefix=company.platform.payment.database`.
+`// +at:props:ConfigurationProperties:prefix=company.platform.payment.database`.
 See the [multi-level prefix example](docs/design/docs/annotations.md#multi-level-prefixes)
 for the corresponding YAML and property keys.
 
-`property`, `default` and `required` are Go field tags parsed by the generator.
+`prefix` is required; an explicit `prefix=""` selects the root. The shared source
+compiler validates all visible annotations; Nemo generates binders for
+`ConfigurationProperties`. Known IoC or custom schemas may share the declaration.
+Builtin annotations also accept file-local aliases and full package/type references;
+all forms share identity and duplicate validation. `property`, `default` and
+`required` remain Go field tags parsed by the generator.
 Declare the annotation and tags in source:
 
 ```go
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name string `required:"true"`
     Port int    `default:"8080"`
@@ -66,6 +72,11 @@ Run from the application module:
 nemoctl generate --roots ./...
 nemoctl check --roots ./...
 ```
+
+Generation writes the binding methods in `zz_nemo.gen.go` and retains source
+schema dependencies in the tagged `zz_annotations.import.gen.go` file, shared
+with IoC when both generators process the package. Include both files when
+distributing the package.
 
 Bind with `binding.Bind[Config](snapshot, "")`; the empty prefix selects `app`
 from the annotation. The

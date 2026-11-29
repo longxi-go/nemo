@@ -56,9 +56,11 @@ func maskDiscoveryTree(ctx context.Context, root discoveryRoot, dir string, over
 			return nil
 		}
 	}
-	path := filepath.Join(dir, generatedFileName)
-	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
-		overlay[path] = []byte(discoveryOverlaySource)
+	for _, name := range []string{generatedFileName, annotationDependencyFileName} {
+		path := filepath.Join(dir, name)
+		if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+			overlay[path] = []byte(discoveryOverlaySource)
+		}
 	}
 	if !root.recursive {
 		return nil

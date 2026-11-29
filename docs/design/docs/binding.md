@@ -29,7 +29,7 @@ generation commands. A configuration declaration combines a type annotation
 with Go field tags:
 
 ```go
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name    string        `property:"name" required:"true"`
     Port    int           `property:"port" default:"8080"`
@@ -38,10 +38,10 @@ type Config struct {
 }
 ```
 
-The marker supplies metadata through generated `PropertyPrefix()`. With an empty
+The annotation supplies metadata through generated `PropertyPrefix()`. With an empty
 prefix, `binding.Bind[Config](snapshot, "")` uses that metadata. Directly calling
 `config.BindProperties(snapshot, "")` always binds the root. An explicit nonempty
-prefix overrides the marker and must be a valid gosr key.
+prefix overrides the annotation and must be a valid gosr key.
 
 | Field tag | Semantics |
 | --- | --- |

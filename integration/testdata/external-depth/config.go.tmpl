@@ -2,13 +2,13 @@ package consumer
 
 import "consumer/child"
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
 	Next     *Config
 	External *child.Node
 }
 
-// +nemo:config:prefix=collections
+// +at:props:ConfigurationProperties:prefix=collections
 type Collections struct {
 	Next  *Collections
 	Items []child.Node

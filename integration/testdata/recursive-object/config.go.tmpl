@@ -2,7 +2,7 @@ package consumer
 
 import _ "github.com/longxi-go/nemo/pkg/binding"
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Node struct {
 	Name     string `default:"node"`
 	Next     *Node
@@ -10,7 +10,7 @@ type Node struct {
 	Last     uint8
 }
 
-// +nemo:config:prefix=mutual
+// +at:props:ConfigurationProperties:prefix=mutual
 type A struct {
 	B B
 }
@@ -19,12 +19,12 @@ type B struct {
 	A *A
 }
 
-// +nemo:config:prefix=required
+// +at:props:ConfigurationProperties:prefix=required
 type Required struct {
 	Next *Required `required:"true"`
 }
 
-// +nemo:config:prefix=guarded
+// +at:props:ConfigurationProperties:prefix=guarded
 type Guarded struct {
 	Name string `required:"true"`
 	Next *Guarded

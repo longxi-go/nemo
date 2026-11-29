@@ -1,12 +1,13 @@
 # Comment annotations
 
-Nemo uses the controller-tools marker syntax to select configuration types for
-code generation. `nemoctl` reads these comments and Go field tags before the
-application runs. Runtime binding calls the generated Go methods.
+Nemo selects configuration types through Gosr source-defined annotation schemas.
+`nemoctl` uses the shared source compiler to resolve definitions and validate
+applications before generating binding methods. Schema discovery executes no
+application code. Runtime binding calls the generated Go methods.
 
 ```mermaid
 flowchart TB
-    A["// +nemo:config:prefix=app"] --> G["nemoctl generate"]
+    A["// +at:props:ConfigurationProperties:prefix=app"] --> G["nemoctl generate"]
     T["property / default / required tags"] --> G
     G --> O["zz_nemo.gen.go<br/>BindProperties / PropertyPrefix"]
     O --> B["binding.Bind[Config](snapshot, prefix)"]
@@ -15,15 +16,17 @@ flowchart TB
 
 ## Supported annotations {#annotations}
 
-| Annotation | Target | Argument | Generated methods |
+| Annotation | Target | Attribute | Generated methods |
 | --- | --- | --- | --- |
-| `+nemo:config:prefix=<prefix>` | Named, non-generic struct declaration | String; a nonempty value must be a valid gosr property key | `BindProperties` and `PropertyPrefix` |
+| `+at:props:ConfigurationProperties:prefix=<prefix>` | Named, non-generic struct declaration | Required string; explicit empty means root; nonempty values must be valid gosr property keys | `BindProperties` and `PropertyPrefix` |
 
-This is the only Nemo comment annotation. Place it in the type's documentation
-comment, directly above the declaration:
+The schema is declared in `github.com/longxi-go/gosr/pkg/annotation/props`; the
+`props` builtin catalog registers `ConfigurationProperties` from that package.
+`prefix` has no default and no whole-value shorthand. Place the application in the type's documentation comment,
+directly above the declaration:
 
 ```go
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name     string   `property:"name" required:"true"`
     Port     int      `property:"http.port" default:"8080"`
@@ -45,8 +48,101 @@ Use an explicitly empty argument to generate a binder whose default prefix is
 the root:
 
 ```go
-// +nemo:config:prefix=""
+// +at:props:ConfigurationProperties:prefix=""
 ```
+
+## Source schemas and file-local imports {#source-schemas}
+
+`+at:` applies a schema. The short name and an explicitly qualified reference
+resolve to the same package-path/type identity, so using both does not permit a
+duplicate application. An annotation import binds an alias in its source file:
+
+```go
+// +annotation:import:alias=cfg,path="github.com/longxi-go/gosr/pkg/annotation/props"
+package settings
+
+// +at:props:cfg.ConfigurationProperties:prefix=app
+type Config struct {
+    Port int `default:"8080"`
+}
+```
+
+This binding applies only in that file. It is independent of ordinary Go imports,
+which resolve field types and referenced Go type expressions. The fully qualified
+schema spelling is also valid:
+`+at:props:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app`.
+
+| Form | Equivalent reference (all use `prefix=app`) |
+| --- | --- |
+| Builtin shorthand | `+at:props:ConfigurationProperties:prefix=app` |
+| Namespace and file-local alias | `+at:props:cfg.ConfigurationProperties:prefix=app` |
+| File-local alias | `+at:cfg.ConfigurationProperties:prefix=app` |
+| Full reference | `+at:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app` |
+
+Choose one form per declaration. A builtin namespace may contain definitions
+from several framework packages. Nemo includes Gosr's standard catalogs, including
+`http`. HTTP schemas in `gosr/pkg/annotation/http` require no additional catalog;
+`Request`/`Get` and their full Mapping names share identity and validation. Nemo
+validates these declarations but generates binding only for configuration roots;
+`pkg/codegen.Options.Builtins` accepts additional framework bindings. When several
+generators process source containing additional builtin shorthand, supply the
+same catalogs to each generator. Explicit aliases and full references require no
+builtin registration. Unknown short names and conflicting bindings are errors;
+registration does not activate another framework's behavior.
+
+A custom package declares schemas as named, nongeneric Go structs. Minimal metadata
+uses `Definition`, `Target`, `Attribute` and, when needed, `Repeatable` from
+`github.com/longxi-go/gosr/pkg/annotation/meta`. For example, save this definition
+as `schema/audited.go` in module `example.com/app`:
+
+```go
+package schema
+
+// Audited declares source metadata for application tooling.
+// +at:annotation:Definition
+// +at:annotation:Target={struct}
+type Audited struct {
+    // +at:annotation:Attribute:name=label
+    Label string
+
+    // +at:annotation:Attribute:name=enabled,default=false
+    Enabled bool
+}
+```
+
+A field's Go type supplies its property type. Required presence is the default;
+`optional=true` preserves omission without inventing a zero value, and a static
+`default` fills omission only. Explicit false, zero, empty string and empty list
+remain supplied values. Only an explicitly named `value` attribute permits
+whole-value shorthand. `Target` describes semantic declarations, including
+receiver and interface methods; it does not expose raw AST field categories.
+Embedding inherits neither attributes nor annotations. `Repeatable` permits
+repeated applications but does not relax a consumer's uniqueness rules.
+
+A configuration declaration can use both portable and custom annotations:
+
+```go
+// +annotation:import:alias=audit,path="example.com/app/schema"
+package settings
+
+// +at:props:ConfigurationProperties:prefix=app
+// +at:ioc:Component
+// +at:audit.Audited:label=settings,enabled=false
+type Config struct {
+    Port int `default:"8080"`
+}
+```
+
+Nemo validates known foreign annotations and generates only the configuration
+binder. IoC processes its registration metadata separately. Configuration binding
+and Bean construction remain explicit application operations; a configuration
+annotation does not register or initialize a Bean. Unknown definitions, aliases
+or attributes fail even when the intended domain processor is inactive.
+
+A schema package must resolve through the selected modules, workspace or vendor
+configuration before generation. Add and resolve comment-only dependencies with
+normal Go module commands. Generated dependency source retains those imports for
+later `go mod tidy`; schema source loading does not run its `init` functions.
 
 ## Multi-level prefixes {#multi-level-prefixes}
 
@@ -54,7 +150,7 @@ A prefix can contain multiple dotted segments. The following declaration binds a
 flat Go struct to configuration under `company.platform.payment.database`:
 
 ```go
-// +nemo:config:prefix=company.platform.payment.database
+// +at:props:ConfigurationProperties:prefix=company.platform.payment.database
 type DatabaseConfig struct {
     Host string `property:"host" required:"true"`
     Port int    `property:"port" default:"5432"`
@@ -115,10 +211,14 @@ nemoctl generate --roots ./...
 nemoctl check --roots ./...
 ```
 
-Each selected package with annotated types receives a `zz_nemo.gen.go` file.
-Commit that file with its configuration declarations. Dependencies publish their
-own generated methods; application generation does not write into dependencies
-or the module cache.
+Each selected package with configuration declarations receives binding methods
+in `zz_nemo.gen.go`. The companion `zz_annotations.import.gen.go` retains consulted
+schema imports behind the `annotation_dependencies` build tag and records schema
+source freshness. This file is shared with IoC and other Gosr source-compiler
+consumers; each generator reads the complete annotation set for the package.
+Include both files with the declarations. Dependencies publish
+their own generated methods; application generation does not write into
+dependencies or the module cache.
 
 Given a captured environment snapshot, choose the prefix at the binding call:
 
@@ -129,7 +229,7 @@ Given a captured environment snapshot, choose the prefix at the binding call:
 | `config.BindProperties(snapshot, "")` | Root; direct calls do not apply the annotation's default prefix |
 | `config.BindProperties(snapshot, "service")` | Explicit `service` prefix |
 
-Changing an annotation, tag or bound field requires regeneration. `nemoctl check`
+Changing an annotation, consulted schema source, tag or bound field requires regeneration. `nemoctl check`
 reports stale generated output without rewriting it. See [code generation](generation.md)
 for package selection, output ownership and failure behavior.
 
@@ -156,11 +256,14 @@ generates that package. `go:generate` is a Go directive, not a Nemo annotation;
 
 | Declaration | Generator behavior |
 | --- | --- |
-| `+nemo:config:prefix` on a package, function or field | Reject as a misplaced annotation |
-| Unknown `+nemo:` name, including bare `+nemo:config` | Reject as an unknown annotation |
+| `+at:props:ConfigurationProperties:prefix` on a package, function or field | Reject as a misplaced annotation |
+| Missing `prefix`, unknown builtin/schema/alias/attribute, or duplicate canonical application | Reject with a positioned diagnostic |
+| Removed `+nemo:` spelling | Reject; use the source schema syntax |
 | Annotated type alias, generic type or non-struct type | Reject the declaration |
 | Invalid property key, malformed or duplicate field tags, or invalid primitive-field default | Reject generation |
 
 Annotations select types within the packages matched by `--roots`. They do not
 initiate a runtime package scan. Removing the final annotation from a package
-requires regeneration to remove obsolete methods from its generated file.
+requires regeneration to remove obsolete methods and schema imports from the
+owned generated files. A grouped type declaration's documentation applies to
+each declared struct; use separate declarations when their prefixes differ.

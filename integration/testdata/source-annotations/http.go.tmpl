@@ -1,0 +1,15 @@
+package consumer
+
+import _ "github.com/longxi-go/nemo/pkg/binding"
+
+// +at:props:ConfigurationProperties:prefix=app
+type Config struct {
+	Port int `property:"port" default:"8080"`
+}
+
+// +at:http:Controller
+// +at:http:Request:path="/api/v1/orders"
+type Orders struct{}
+
+// +at:http:Get="/:id"
+func (*Orders) Get() {}

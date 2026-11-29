@@ -18,7 +18,7 @@ to the same nemo version for reproducible builds.
 
 ## Declare and load configuration
 
-`// +nemo:config:prefix=app` selects `Config` for generation and supplies the
+`// +at:props:ConfigurationProperties:prefix=app` selects `Config` for generation and supplies the
 default binding prefix. The `required` and `default` field tags configure its
 generated binder. The [annotation guide](annotations.md) documents every supported
 annotation and tag.
@@ -39,7 +39,7 @@ import (
     "github.com/longxi-go/nemo/pkg/source"
 )
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name string `required:"true"`
     Port int    `default:"8080"`
@@ -78,7 +78,8 @@ nemoctl check --roots .
 
 Output: `nemo 8080`.
 
-The generator writes `zz_nemo.gen.go` in the selected package. It can analyze the
+The generator writes `zz_nemo.gen.go` and the tagged schema dependency file
+`zz_annotations.import.gen.go` in the selected package. It can analyze the
 first invocation of `binding.Bind[Config]` before that method exists. Unrelated
 type errors still fail generation. Include generated source when distributing
 the package; consumers do not need the generator at runtime.

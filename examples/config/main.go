@@ -27,7 +27,7 @@ import (
 )
 
 // Config declares application properties for generated binding.
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
 	Name     string        `required:"true"`
 	Port     int           `default:"8080"`

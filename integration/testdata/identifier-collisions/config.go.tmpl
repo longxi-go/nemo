@@ -32,7 +32,7 @@ type nemoType2 string
 
 var nemoBindConfig = 1
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
 	Binding  binding  `default:"binding"`
 	Gosr     gosr     `default:"7"`

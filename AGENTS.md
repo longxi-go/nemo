@@ -320,8 +320,35 @@ default:
 
 - Reuse gosr/pkg/pipeline and cohesive gosr/pkg/codegen mechanisms for compiler execution, imports, artifacts, diagnostics, strict templates and staged output.
 - Reuse gosr/tools/pkg/packageload and annotation for tool-dependent adapters; do not copy their mechanism implementations.
-- Keep annotation schemas, semantic models, module/isolation policies and publication/report data local. Keep golayout as the sole Go formatter.
+- Shared source-annotation contracts and portable definitions belong in `gosr/pkg/annotation`; source Schema loading and parsing belong in `gosr/tools/pkg/annotation`.
+- Keep framework-specific annotation definitions, domain interpretation, module/isolation policies and publication/report data in their owning implementation. Keep golayout as the sole Go formatter.
+- Portable HTTP annotation declarations belong in `gosr/pkg/annotation/http`,
+  registered in the `http` namespace. Keep Controller processing and native backend
+  behavior with their implementations. Builtin spelling aliases MUST be explicit
+  bindings to one canonical schema, sharing attributes, targets and duplicate checks;
+  do not duplicate definitions or infer aliases from suffixes.
+- Annotation references use canonical package/type identity. Framework builtins may use
+  explicitly registered namespace/name shorthand; explicit file-local aliases and full
+  references remain valid. Multiple definition packages may share a namespace, but
+  conflicting builtin identities must fail. Keep additional catalogs consistent across
+  generators processing shared source. Do not infer packages from short names, execute
+  application `init` functions or make metadata declarations trigger unrequested framework
+  behavior.
 - The nested gosr/tools module must be resolved explicitly in local consumer fixtures; parent module replace directives do not propagate.
+
+## Generated Source Ownership
+
+- Use `gosr/pkg/codegen/generated` for canonical generated-code notices and
+  ownership checks. The notice MUST occupy the first line and identify the
+  short project or tool name (`ioc`, `nemo`, `gosr`). Keep optional copyright
+  notices below it;
+  do not duplicate markers or infer ownership from text elsewhere in a file.
+- Use the shared source compiler's `zz_annotations.import.gen.go` filename,
+  owner and rendering API. Parse a selected package's complete annotation set
+  before producing its single retention file. Domain-specific stale-output
+  cleanup MUST NOT remove shared files from unselected packages.
+- Define schema names and attribute keys beside their owning definitions;
+  consumers MUST reference those constants instead of duplicating wire values.
 
 ## Multi-Repository Development
 

@@ -24,7 +24,7 @@ type Nested struct {
 	Enabled bool `default:"true"`
 }
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
 	Port         int8          `default:"80" required:"true"`
 	Name         string        `default:""`

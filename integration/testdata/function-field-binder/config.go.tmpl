@@ -6,7 +6,7 @@ import (
 	_ "github.com/longxi-go/nemo/pkg/binding"
 )
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
 	Child *child.Config
 }

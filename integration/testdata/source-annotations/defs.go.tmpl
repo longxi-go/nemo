@@ -1,0 +1,15 @@
+package schema
+
+// Audited is an application-defined schema validated without executing it.
+// +at:annotation:Definition
+// +at:annotation:Target={struct}
+type Audited struct {
+	// +at:annotation:Attribute:name=label
+	Label string
+	// +at:annotation:Attribute:name=mode,default=stable
+	Mode string
+}
+
+func init() {
+	panic("annotation definitions must never execute")
+}

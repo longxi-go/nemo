@@ -17,7 +17,7 @@ go install github.com/longxi-go/nemo/cmd/nemoctl@latest
 
 ## 声明并加载配置
 
-`// +nemo:config:prefix=app` 选择需要生成绑定方法的 `Config` 类型，并提供默认绑定前缀。
+`// +at:props:ConfigurationProperties:prefix=app` 选择需要生成绑定方法的 `Config` 类型，并提供默认绑定前缀。
 `required` 和 `default` 字段标签配置生成的 Binder。
 支持的注解和标签见[注释注解指南](annotations.md)。
 
@@ -37,7 +37,7 @@ import (
     "github.com/longxi-go/nemo/pkg/source"
 )
 
-// +nemo:config:prefix=app
+// +at:props:ConfigurationProperties:prefix=app
 type Config struct {
     Name string `required:"true"`
     Port int    `default:"8080"`
@@ -76,7 +76,8 @@ nemoctl check --roots .
 
 输出为 `nemo 8080`。
 
-生成器在选中的包内写入 `zz_nemo.gen.go`。首次生成时，即使方法尚不存在，
+生成器在选中的包内写入 `zz_nemo.gen.go` 和带构建标签的 Schema 依赖文件
+`zz_annotations.import.gen.go`。首次生成时，即使方法尚不存在，
 也能分析 `binding.Bind[Config]` 调用；其他类型错误仍会使生成失败。
 分发包时应包含生成源码，运行时不需要生成器。
 
