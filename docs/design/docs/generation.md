@@ -26,6 +26,13 @@ independently of traversal order; templates emit typed helpers and collection lo
 Unsupported declarations produce diagnostics;
 supported field shapes are listed in [typed binding](binding.md).
 
+Only selected configuration packages require syntax and type analysis. Ordinary
+imports use Go export data; referenced schemas and consulted declarations load on
+demand. One source compiler shares immutable discovery inputs across the invocation,
+while each generated package records its own annotation dependencies. Binder stubs
+belong to a separate modeling overlay. Final validation checks the completed output
+with a fresh package graph after analysis references are released.
+
 Annotated types must be named, non-generic struct declarations, not type aliases.
 `+at:props:ConfigurationProperties:prefix=...` belongs on those configuration
 types. The schema is owned by `gosr/pkg/annotation/props`; source resolution,

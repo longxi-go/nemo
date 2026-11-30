@@ -19,6 +19,8 @@ import (
 )
 
 func validateGeneration(ctx context.Context, g *generation) error {
+	// Models and final source bytes no longer depend on the analysis graph.
+	g.analysis.packages = nil
 	if err := validate(ctx, g.options, g.analysis.overlay); err != nil {
 		return err
 	}

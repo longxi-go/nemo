@@ -24,7 +24,6 @@ import (
 	"github.com/longxi-go/gosr/tools/pkg/annotation"
 	"github.com/longxi-go/gosr/tools/pkg/packageload"
 	"github.com/longxi-go/nemo/pkg/maptypes"
-	"golang.org/x/tools/go/packages"
 )
 
 const (
@@ -50,8 +49,18 @@ func analyze(ctx context.Context, o Options) (analysis, error) {
 	// Discovery deliberately requests no type information: first-generation callers
 	// can refer to methods that are provided only by the forthcoming overlay.
 	config := loadConfig(ctx, o, a.overlay)
-	config.Mode = packages.NeedModule | packages.NeedName | packages.NeedFiles
+	config.Mode = packageload.MetadataMode
 	initial, err := packageload.Load(config, roots(o)...)
+	if err != nil {
+		return a, err
+	}
+	sourceCompiler, err := annotation.NewSourceCompiler(ctx, annotation.SourceOptions{
+		Builtins:         o.Builtins,
+		Dir:              o.Dir,
+		Overlay:          a.overlay,
+		BuildFlags:       []string{readOnlyModuleFlag},
+		RejectedPrefixes: []string{removedAnnotationPrefix, removedIOCAnnotationPrefix},
+	})
 	if err != nil {
 		return a, err
 	}
@@ -72,22 +81,13 @@ func analyze(ctx context.Context, o Options) (analysis, error) {
 		if err != nil {
 			return a, err
 		}
-		sourceCompiler, err := annotation.NewSourceCompiler(ctx, annotation.SourceOptions{
-			Builtins:         o.Builtins,
-			Dir:              o.Dir,
-			Overlay:          a.overlay,
-			BuildFlags:       []string{readOnlyModuleFlag},
-			RejectedPrefixes: []string{removedAnnotationPrefix, removedIOCAnnotationPrefix},
-		})
-		if err != nil {
-			return a, err
-		}
-		source, err := scanDeclarations(pkg.GoFiles, sourceCompiler)
+		annotations := sourceCompiler.Scope()
+		source, err := scanDeclarations(pkg.GoFiles, annotations)
 		if err != nil {
 			return a, err
 		}
 		a.declarations[pkg.PkgPath] = source.declarations
-		if len(source.declarations) > 0 || a.owned[pkg.PkgPath] || dependencyOwned || len(sourceCompiler.Dependencies()) > 0 {
+		if len(source.declarations) > 0 || a.owned[pkg.PkgPath] || dependencyOwned || len(annotations.Dependencies()) > 0 {
 			if pkg.Module != nil && !pkg.Module.Main {
 				return a, fmt.Errorf(packageIsADependencyGenerateItInItsFormat, pkg.PkgPath)
 			}
@@ -108,7 +108,7 @@ func analyze(ctx context.Context, o Options) (analysis, error) {
 			if len(source.declarations) > 0 || a.owned[pkg.PkgPath] {
 				a.overlay[generated] = bootstrapSource(pkg.Name, source)
 			}
-			dependency, err := annotationDependencyOutput(pkg, sourceCompiler, dependencyOwned)
+			dependency, err := annotationDependencyOutput(pkg, annotations, dependencyOwned)
 			if err != nil {
 				return a, err
 			}

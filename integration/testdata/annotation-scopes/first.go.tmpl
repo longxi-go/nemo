@@ -1,0 +1,10 @@
+// +annotation:import:alias=audit,path="consumer/schema"
+package first
+
+import _ "github.com/longxi-go/nemo/pkg/binding"
+
+// +at:props:ConfigurationProperties:prefix=first
+// +at:audit.Audited:label=first
+type Config struct {
+	Port int `property:"port" default:"8080"`
+}

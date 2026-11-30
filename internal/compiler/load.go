@@ -28,9 +28,7 @@ const (
 
 func loadConfig(ctx context.Context, o Options, overlay maptypes.StringBytesMap) *packages.Config {
 	config := packageload.Config(ctx, o.Dir, overlay)
-	config.Mode = packages.NeedModule | packages.NeedName | packages.NeedFiles |
-		packages.NeedCompiledGoFiles | packages.NeedSyntax | packages.NeedTypes |
-		packages.NeedTypesInfo | packages.NeedTypesSizes | packages.NeedImports | packages.NeedDeps
+	config.Mode = packageload.RootSyntaxMode
 	config.BuildFlags = []string{readOnlyModuleFlag}
 	return config
 }

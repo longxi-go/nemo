@@ -1,0 +1,8 @@
+package second
+
+import _ "github.com/longxi-go/nemo/pkg/binding"
+
+// +at:props:ConfigurationProperties:prefix=second
+type Config struct {
+	Port int `property:"port" default:"8081"`
+}

@@ -22,6 +22,10 @@ flowchart TB
 完整生成 overlay 必须通过类型检查后才写入输出。不支持的声明产生诊断，
 支持的字段形态见[类型化绑定](binding.md)。
 
+语法与类型分析以选中的配置包为入口。普通导入通过 Go 导出数据解析，引用的 Schema
+及所读取的声明按需加载。同一次调用共享源码编译器的不可变发现输入，每个生成包分别记录
+注解依赖。Binder 桩使用独立的建模 overlay；释放分析图引用后，最终校验以新包图检查完整输出。
+
 注解类型必须是命名、非泛型的结构体声明，不能是类型别名。
 `+at:props:ConfigurationProperties:prefix=...` 应附着于这些配置类型。
 Schema 由 `gosr/pkg/annotation/props` 定义；源码解析、属性类型验证和规范身份去重
