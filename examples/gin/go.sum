@@ -38,10 +38,10 @@ github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzh
 github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
 github.com/leodido/go-urn v1.4.0 h1:WT9HwE9SGECu3lg4d/dIA+jxlljEa1/ffXKmRjqdmIQ=
 github.com/leodido/go-urn v1.4.0/go.mod h1:bvxc+MVxLKB4z00jd1z+Dvzr47oO32F/QSNjSBOlFxI=
-github.com/longxi-go/gosr v0.2.0 h1:i7G2GI7l635M8+hyt5MW723fhe19+YLNrzUajEmgkJk=
-github.com/longxi-go/gosr v0.2.0/go.mod h1:UD2reGr1pueYqm4jR+8kcsEw43wGk4woK8UJmjExy1s=
-github.com/longxi-go/nemo v0.3.0 h1:+ikIuRhef13H7JRXlH+96VgSnAaxHXktYO3lU8GW5Is=
-github.com/longxi-go/nemo v0.3.0/go.mod h1:mkjfN4xjks2Q5dvDCidb7iZgZbhtJI+B7m0pSm+DZ+4=
+github.com/longxi-go/gosr v0.2.1 h1:tK4Y7r9wCcKPGmQwj1iMBZ8VNpvRytcGkWRFP0m9Rd4=
+github.com/longxi-go/gosr v0.2.1/go.mod h1:UD2reGr1pueYqm4jR+8kcsEw43wGk4woK8UJmjExy1s=
+github.com/longxi-go/nemo v0.3.1 h1:3op0schmr3/bS5QdFebUwD0miSSnEQwT9bNS9hphG3o=
+github.com/longxi-go/nemo v0.3.1/go.mod h1:nKCXOHCBQ9+24jqX1QXM9macUbcvJO91t6rWozhf8fE=
 github.com/magiconair/properties v1.8.10 h1:s31yESBquKXCV9a/ScB3ESkOjUYYv+X0rg8SYxI99mE=
 github.com/magiconair/properties v1.8.10/go.mod h1:Dhd985XPs7jluiymwWYZ0G4Z61jb3vdS329zhj2hYo0=
 github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=
