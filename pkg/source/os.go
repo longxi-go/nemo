@@ -17,6 +17,7 @@ package source
 import (
 	"context"
 	"os"
+	"strconv"
 	"strings"
 
 	gosr "github.com/longxi-go/gosr/pkg/environment"
@@ -29,6 +30,7 @@ const (
 	osAssignmentSeparator      = "="
 	osPropertySegmentSeparator = "_"
 	invalidOSPrefixCharacters  = osAssignmentSeparator + "\x00"
+	invalidOSEntryMessage      = "invalid or conflicting process environment name"
 )
 
 type osProvider struct {
@@ -39,7 +41,8 @@ type osProvider struct {
 // NewOS snapshots os.Environ on each Fetch. Prefix matching is case-sensitive;
 // matching names lose the prefix, become lowercase, and replace every underscore
 // with a dot. Values stay strings, including empty strings. Aliases are errors.
-// An empty prefix deliberately includes the entire process environment.
+// An empty prefix includes all named entries. Unnamed entries, including Windows
+// drive-directory pseudo-variables, are excluded before prefix matching.
 func NewOS(name, prefix string) (Provider, error) {
 	if err := validName(name); err != nil {
 		return nil, err
@@ -57,10 +60,21 @@ func (p osProvider) Fetch(ctx context.Context) (gosr.PropertySource, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, failure(p.name, osEnvironmentResource, err)
 	}
+	values, err := p.properties(os.Environ())
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, failure(p.name, osEnvironmentResource, err)
+	}
+	return NewProperties(p.name, values)
+}
+
+func (p osProvider) properties(entries []string) (maptypes.PropertyMap, error) {
 	values := make(maptypes.PropertyMap)
-	for _, entry := range os.Environ() {
+	for _, entry := range entries {
 		name, value, ok := strings.Cut(entry, osAssignmentSeparator)
-		if !ok {
+		if !ok || name == "" {
 			continue
 		}
 		key, matched := strings.CutPrefix(name, p.prefix)
@@ -70,10 +84,10 @@ func (p osProvider) Fetch(ctx context.Context) (gosr.PropertySource, error) {
 		key = strings.ToLower(key)
 		key = strings.ReplaceAll(key, osPropertySegmentSeparator, propertypath.Separator)
 		if err := gosr.ValidateKey(key); err != nil {
-			return nil, failure(p.name, osEnvironmentResource, err)
+			return nil, p.entryFailure(name, key, err)
 		}
 		if _, exists := values[key]; exists {
-			return nil, failure(p.name, osEnvironmentResource, nil)
+			return nil, p.entryFailure(name, key, nil)
 		}
 		values[key] = gosr.Property{
 			Value: gosr.String(value),
@@ -84,8 +98,21 @@ func (p osProvider) Fetch(ctx context.Context) (gosr.PropertySource, error) {
 			},
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, failure(p.name, osEnvironmentResource, err)
+	return values, nil
+}
+
+func (p osProvider) entryFailure(name, key string, cause error) error {
+	return &gosr.Error{
+		Code: gosr.SourceFailed,
+		// Quote the original name to keep whitespace and control characters
+		// diagnosable without printing the assignment's potentially secret value.
+		Key: strconv.Quote(name),
+		Origin: gosr.Origin{
+			Source:   p.name,
+			Resource: osEnvironmentResource,
+			Key:      key,
+		},
+		Message: invalidOSEntryMessage,
+		Cause:   cause,
 	}
-	return NewProperties(p.name, values)
 }

@@ -16,6 +16,7 @@ package environment
 
 import (
 	"context"
+	"errors"
 
 	gosr "github.com/longxi-go/gosr/pkg/environment"
 	"github.com/longxi-go/nemo/internal/admission"
@@ -41,10 +42,18 @@ func (e *Environment) fetchProperties(ctx context.Context) (maptypes.PropertyMap
 	for _, provider := range e.providers {
 		loaded, err := provider.Fetch(ctx)
 		if err != nil {
-			return nil, &gosr.Error{
+			failure := &gosr.Error{
 				Code:  gosr.SourceFailed,
 				Cause: err,
 			}
+			var detail *gosr.Error
+			if errors.As(err, &detail) && detail != nil {
+				// Identity fields follow the safe diagnostic contract; arbitrary
+				// provider messages and causes remain excluded from printed errors.
+				failure.Key = detail.Key
+				failure.Origin = detail.Origin
+			}
+			return nil, failure
 		}
 		if loaded == nil {
 			return nil, &gosr.Error{
