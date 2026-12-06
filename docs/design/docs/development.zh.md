@@ -72,3 +72,9 @@ Mermaid 图表还需在浏览器中检查渲染；Markdown 构建成功不能验
 
 站点文件见[文档维护指南](https://github.com/longxi-go/nemo/blob/main/docs/design/README.zh.md)，
 发布过程见[维护者发布指南](https://github.com/longxi-go/nemo/blob/main/docs/maintainers/releases.zh_CN.md)。
+
+## 注解所属包检查
+
+修改参与运行时查询的自定义 Schema 后，先在所属模块执行 `atctl generate`，再生成应用代码。
+身份方法与 Schema 源码一并提交。对分发的各构建标签和平台选择执行 `atctl check` 校验产物。
+仅进行源码 Schema 分析不要求运行时方法。生成顺序和文件所有权见注解指南。

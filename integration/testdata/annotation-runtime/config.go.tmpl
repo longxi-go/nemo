@@ -1,0 +1,21 @@
+package consumer
+
+import (
+	"consumer/schema"
+
+	"github.com/longxi-go/gosr/pkg/annotation"
+	gosr "github.com/longxi-go/gosr/pkg/environment"
+)
+
+// +annotation:import:path="consumer/schema"
+
+// +at:policy.Marked:enabled=false
+// +at:policy.Marked
+// +at:props:ConfigurationProperties:prefix=company.platform.services.orders
+type Config struct {
+	Port int `property:"port" default:"8080"`
+}
+
+var _ annotation.Annotation = policy.Marked{}
+
+var _ gosr.Bindable = (*Config)(nil)

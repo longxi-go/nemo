@@ -242,3 +242,37 @@ go generate ./...
 注解只选择 `--roots` 匹配包中的类型，不会触发运行时包扫描。
 移除包内最后一个注解后，需要重新生成，以清除已有生成文件中的过时方法和 Schema 导入。
 分组类型声明的文档注释适用于其中每个结构体；需要不同前缀时应分别声明类型。
+
+## Schema 的运行时方法 {#runtime-schema-methods}
+
+```mermaid
+flowchart LR
+    S["自定义 Schema 源码"] --> A["atctl：生成所属包 Identity 方法"]
+    A --> D["领域生成器：校验注解"]
+    D --> G["应用生成代码"]
+    G --> B["Go build"]
+```
+
+自定义 Schema 可实现 Gosr 的 `annotation.Annotation`，用于类型化运行时查询。
+在其所属模块生成身份方法后，再运行应用生成器：
+
+```sh
+atctl generate --roots ./schema/...
+nemoctl generate --roots ./...
+atctl check --roots ./schema/...
+nemoctl check --roots ./...
+```
+
+按应用依赖图选择 tools 版本并安装 `github.com/longxi-go/gosr/tools/cmd/atctl`。
+`atctl` 管理 `zz_annotations.gen.go`；领域生成器管理自身运行时代码，并共享
+`zz_annotations.import.gen.go` 保留生成期依赖。各工具不覆盖其他工具的身份方法。
+仅用于源码分析的 Schema 无需生成 Identity 方法。
+
+`+annotation:import:path="example.com/app/schema"` 可省略 `alias`，此时短引用采用包的实际声明名，
+不一定为 `schema`。填写 `alias` 时以该属性作为文件内引用名；全限定引用和框架内置简写继续有效。
+领域行为由规范 Schema 身份决定，不由别名决定。
+
+Gosr 的 `MetadataContext`、`Find[T]` 和 `FindAll[T]` 查询生成器或元数据提供方准备的记录。
+配置绑定不会自动发布运行时注解目录。
+具体类型匹配、重复查询、副本和 reader 前置条件见
+[Gosr 注解规范](https://longxi-go.github.io/gosr/zh/contracts/annotations/#runtime-annotation-values)。

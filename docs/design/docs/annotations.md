@@ -267,3 +267,41 @@ initiate a runtime package scan. Removing the final annotation from a package
 requires regeneration to remove obsolete methods and schema imports from the
 owned generated files. A grouped type declaration's documentation applies to
 each declared struct; use separate declarations when their prefixes differ.
+
+## Runtime Schema methods {#runtime-schema-methods}
+
+```mermaid
+flowchart LR
+    S["Custom Schema source"] --> A["atctl: owner Identity methods"]
+    A --> D["Domain generator: validate annotations"]
+    D --> G["Application generated code"]
+    G --> B["Go build"]
+```
+
+Custom schemas may implement Gosr's `annotation.Annotation` for typed runtime
+queries. Generate the methods in their owner module before running the application
+generator:
+
+```sh
+atctl generate --roots ./schema/...
+nemoctl generate --roots ./...
+atctl check --roots ./schema/...
+nemoctl check --roots ./...
+```
+
+Install `github.com/longxi-go/gosr/tools/cmd/atctl` at the tools version selected by
+the application's dependency graph. `atctl` owns `zz_annotations.gen.go`; the domain
+generator owns its own runtime output and shares `zz_annotations.import.gen.go`
+for dependency retention. Neither tool replaces another tool's owner methods.
+Schemas used only for source analysis do not require generated Identity methods.
+
+`+annotation:import:path="example.com/app/schema"` may omit `alias`. The short
+reference then uses that package's declared name, which can differ from `schema`.
+When supplied, `alias` selects the file-local reference name. Full references and
+framework builtin shorthand remain available. Domain behavior is selected by
+canonical Schema identity, not the alias.
+
+Gosr's `MetadataContext`, `Find[T]` and `FindAll[T]` query records prepared by a
+generator or metadata producer. Configuration binding does not automatically publish a runtime annotation catalog.
+The [Gosr annotation specification](https://longxi-go.github.io/gosr/contracts/annotations/#runtime-annotation-values)
+defines exact type matching, repeated queries, copies and reader prerequisites.

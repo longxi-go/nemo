@@ -87,3 +87,11 @@ validate diagram syntax or readability.
 See the [documentation maintenance guide](https://github.com/longxi-go/nemo/blob/main/docs/design/README.md)
 for site files and the [maintainer release guide](https://github.com/longxi-go/nemo/blob/main/docs/maintainers/releases.md)
 for publication procedures.
+
+## Annotation owner checks
+
+After changing a custom Schema used in runtime queries, run `atctl generate`
+in its owner module before application generation. Commit its owner output with
+the Schema source. Use `atctl check` with each distributed build-tag/platform
+selection to verify freshness. Source-only Schema validation does not require
+runtime methods. See the annotation guide for generation order and file ownership.

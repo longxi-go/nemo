@@ -36,6 +36,9 @@ go install github.com/longxi-go/nemo/cmd/nemoctl@latest
 Ensure the Go binary directory is on `PATH`. For reproducible builds, select the
 same nemo module version for the application and `nemoctl`.
 
+Custom Schema owners can generate `annotation.Annotation` identity methods with
+`atctl`. See [runtime Schema methods](docs/design/docs/annotations.md#runtime-schema-methods) for generation order and ownership.
+
 ## Comment annotations
 
 Nemo uses the portable `ConfigurationProperties` schema declared in

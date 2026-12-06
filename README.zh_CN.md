@@ -33,6 +33,9 @@ go install github.com/longxi-go/nemo/cmd/nemoctl@latest
 
 将 Go 可执行文件目录加入 `PATH`。应用依赖与 `nemoctl` 应固定为相同的 nemo 模块版本，以便复现构建结果。
 
+自定义 Schema 可通过 `atctl` 在所属包生成 `annotation.Annotation` 身份方法。
+生成顺序与文件所有权见 [Schema 的运行时方法](docs/design/docs/annotations.zh.md#runtime-schema-methods)。
+
 ## 注释注解
 
 Nemo 使用 `github.com/longxi-go/gosr/pkg/annotation/props` 定义的可移植

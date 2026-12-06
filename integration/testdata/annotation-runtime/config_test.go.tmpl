@@ -1,0 +1,32 @@
+package consumer
+
+import (
+	"context"
+	"testing"
+
+	gosr "github.com/longxi-go/gosr/pkg/environment"
+	"github.com/longxi-go/nemo/pkg/binding"
+	"github.com/longxi-go/nemo/pkg/environment"
+	"github.com/longxi-go/nemo/pkg/maptypes"
+	"github.com/longxi-go/nemo/pkg/source"
+)
+
+func TestGeneratedBindingWithRuntimeSchema(t *testing.T) {
+	properties, err := source.NewMap("test", maptypes.ValueMap{
+		"company.platform.services.orders.port": gosr.String("9090"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := environment.New(context.Background(), environment.WithProviders(source.Static(properties)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := binding.Bind[Config](env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Port != 9090 {
+		t.Fatalf("binding failed: %#v", config)
+	}
+}
