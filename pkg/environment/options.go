@@ -42,6 +42,8 @@ func WithLimits(policy limits.Policy) Option {
 }
 
 // WithProviders appends highest-first providers, ahead of discovered files.
+// providers must be non-nil. Their list is copied; their client state is not.
+// Shared providers must support the concurrent Fetch/Watch use they expose.
 func WithProviders(providers ...source.Provider) Option {
 	providers = slices.Clone(providers)
 	return func(e *Environment) error {
@@ -86,6 +88,8 @@ func WithDefaultProfiles(names ...string) Option {
 
 // WithValidator appends a candidate validator. It must not call Refresh on the
 // same Environment because candidate preparation is serialized.
+// validate must be non-nil. It receives the unpublished snapshot and must not
+// mutate it; a non-nil error rejects that candidate before publication.
 func WithValidator(validate SnapshotValidatorFunc) Option {
 	return func(e *Environment) error {
 		if validate == nil {
@@ -97,6 +101,8 @@ func WithValidator(validate SnapshotValidatorFunc) Option {
 }
 
 // WithPublisher injects synchronous notifications after successful changed commits.
+// publisher must be non-nil. Delivery failure is returned as NotificationError
+// and cannot roll back the already-published generation.
 func WithPublisher(publisher event.Publisher) Option {
 	return func(e *Environment) error {
 		if publisher == nil {
@@ -108,6 +114,8 @@ func WithPublisher(publisher event.Publisher) Option {
 }
 
 // WithErrorHandler handles reload errors during Watch, outside the refresh gate.
+// handler must be non-nil. It may inspect or refresh the Environment and must
+// tolerate overlapping calls if it is shared with concurrent notification code.
 func WithErrorHandler(handler ErrorHandlerFunc) Option {
 	return func(e *Environment) error {
 		if handler == nil {

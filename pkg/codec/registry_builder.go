@@ -35,6 +35,8 @@ func NewRegistryBuilder() *RegistryBuilder {
 
 // Register validates the entire definition before adding any names. A duplicate
 // name is an error even when both definitions use the same decoder.
+// definition.Name and Aliases share a case-insensitive namespace. Decoder is
+// retained, not cloned; sharing the built registry also shares decoder state.
 func (b *RegistryBuilder) Register(definition Definition) error {
 	return b.register([]Definition{definition})
 }

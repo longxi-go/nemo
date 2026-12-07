@@ -44,6 +44,9 @@ type Report struct {
 }
 
 // Run generates only after all selected packages pass full overlay type validation.
+// ctx must be non-nil and covers loading, validation and output. options selects
+// owned packages; Check compares output without writing. A report accompanying
+// an error does not indicate that the described files were committed.
 func Run(ctx context.Context, options Options) (Report, error) {
 	return run(ctx, options, false)
 }

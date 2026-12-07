@@ -45,6 +45,9 @@ func New(raw maptypes.PropertyMap) (*Resolver, error) {
 }
 
 // NewWithPolicy applies separate limits to raw values and expanded output.
+// ctx must be non-nil and covers eager resolution. raw is the already-selected
+// highest-precedence map; it is copied, not modified. policy is validated before
+// input and output budgets admit the complete immutable generation.
 func NewWithPolicy(ctx context.Context, raw maptypes.PropertyMap, policy limits.Policy) (*Resolver, error) {
 	if ctx == nil {
 		return nil, failure(gosr.InvalidState)
@@ -136,6 +139,9 @@ type engine struct {
 }
 
 func (e *engine) property(key string) (gosr.Value, int, error) {
+	// 1. Reject cancellation and active-path recursion before consulting memoized
+	// values. The path identifies the current expansion, while result.properties
+	// contains only completely resolved properties shared by later expansions.
 	if err := e.ctx.Err(); err != nil {
 		return gosr.Value{}, 0, err
 	}
@@ -155,6 +161,9 @@ func (e *engine) property(key string) (gosr.Value, int, error) {
 			Key:  key,
 		}
 	}
+	// 2. Enter the dependency path and charge this key before expanding its value.
+	// Recursive operands use the same engine, so limits and cycle detection apply
+	// across property boundaries rather than reset at every substitution.
 	p := e.raw[key]
 	e.active[key] = true
 	e.path = append(e.path, key)
@@ -164,12 +173,14 @@ func (e *engine) property(key string) (gosr.Value, int, error) {
 	if err == nil {
 		v, h, err = e.value(p.Value)
 	}
+	// 3. Unwind active state on both success and failure. Capture the path first:
+	// wrapping a nested diagnostic must retain its deepest known dependency path
+	// and source origin without retaining a mutable slice of the traversal stack.
 	path := slices.Clone(e.path)
 	delete(e.active, key)
 	e.path = e.path[:len(e.path)-1]
 	if err != nil {
-		var detail *gosr.Error
-		if errors.As(err, &detail) {
+		if detail, ok := errors.AsType[*gosr.Error](err); ok {
 			if len(detail.Path) > 0 {
 				path = slices.Clone(detail.Path)
 			} else if detail.Key != "" {
@@ -184,6 +195,9 @@ func (e *engine) property(key string) (gosr.Value, int, error) {
 			Cause:  err,
 		}
 	}
+	// 4. Cache only a fully resolved value, together with its expansion height.
+	// Reusing the value without its height would let later substitutions bypass
+	// the depth limit through an already-cached dependency chain.
 	p.Value = v
 	e.result.properties[key] = p
 	e.result.heights[key] = h
@@ -196,6 +210,8 @@ func (e *engine) value(v gosr.Value) (gosr.Value, int, error) {
 	}
 	switch v.Kind() {
 	case gosr.StringKind:
+		// Only strings interpret placeholder syntax. Scalar numeric/boolean
+		// values retain their original kind and participate only in byte limits.
 		text, _ := v.Scalar()
 		p := parser{
 			operand: e.operand,
@@ -205,6 +221,8 @@ func (e *engine) value(v gosr.Value) (gosr.Value, int, error) {
 		out, h, err := p.expand(text)
 		return gosr.String(out), h, err
 	case gosr.ListKind:
+		// Expand every element independently but retain the deepest child height.
+		// Adding sibling heights would treat a wide list as deeply nested input.
 		values := v.Items()
 		height := 0
 		for i, item := range values {
@@ -217,6 +235,8 @@ func (e *engine) value(v gosr.Value) (gosr.Value, int, error) {
 		}
 		return gosr.List(values...), height, nil
 	case gosr.ObjectKind:
+		// Object field names are literal configuration structure. Charge their
+		// size, recurse into values, and preserve the largest expansion height.
 		fields := v.Fields()
 		height := 0
 		for key, item := range fields {

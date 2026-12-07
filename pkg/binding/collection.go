@@ -31,6 +31,8 @@ const (
 )
 
 // List accepts portable lists or a single CSV record for scalar defaults.
+// decode must be non-nil and converts each element of v. Any element failure
+// rejects the whole list; no partially decoded slice is returned.
 func List[T any](decode gosr.ValueDecoderFunc[T], v gosr.Value) ([]T, error) {
 	if decode == nil {
 		return nil, &gosr.Error{
@@ -71,6 +73,8 @@ func List[T any](decode gosr.ValueDecoderFunc[T], v gosr.Value) ([]T, error) {
 }
 
 // Map decodes object members without reflection.
+// decode must be non-nil; v must be an object. Each member value is converted
+// independently, and a failure rejects the whole map.
 func Map[T any](decode gosr.ValueDecoderFunc[T], v gosr.Value) (maptypes.StringMap[T], error) {
 	if decode == nil {
 		return nil, &gosr.Error{
@@ -93,6 +97,8 @@ func Map[T any](decode gosr.ValueDecoderFunc[T], v gosr.Value) (maptypes.StringM
 
 // ReadMap decodes the exact property when present. Otherwise it assembles
 // descendant scalar properties, retaining their relative keys as map keys.
+// r and decode must be non-nil. key is the complete map address; options apply
+// only when no exact property or descendant exists. Pin r before related reads.
 func ReadMap[T any](
 	r gosr.PropertyResolver,
 	key string,

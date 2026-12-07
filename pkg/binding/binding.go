@@ -27,6 +27,9 @@ const (
 
 // Bind requires *T to implement Bindable. It captures one snapshot when the
 // resolver implements gosr.SnapshotProvider.
+// resolver supplies property values without being mutated. prefix may contain
+// any number of key segments; empty uses T's PropertyPrefix when present, or root.
+// A failed bind returns its error; callers must not use the accompanying value.
 func Bind[T any, P BindablePointer[T]](resolver gosr.PropertyResolver, prefix string) (T, error) {
 	var target T
 	binder := P(&target)
@@ -41,6 +44,8 @@ func Bind[T any, P BindablePointer[T]](resolver gosr.PropertyResolver, prefix st
 }
 
 // Pin calls Snapshot once on a SnapshotProvider; snapshots pass through unchanged.
+// resolver may be an owner or an already-pinned view. Capture the return value
+// once for a group of related reads; repeated Pin calls may select newer revisions.
 func Pin(resolver gosr.PropertyResolver) gosr.PropertyResolver {
 	if _, ok := resolver.(gosr.Snapshot); ok {
 		return resolver
@@ -87,6 +92,9 @@ func Present(r gosr.PropertyResolver, key string) (bool, error) {
 
 // Read decodes a property or its missing-value default. Errors retain source
 // information without printing the property value.
+// r and decode must be non-nil. key is an exact address; descendant keys are not
+// scalar input. options.HasDefault distinguishes an empty default from no default.
+// decode converts the property or default Value. A present null is not missing.
 func Read[T any](r gosr.PropertyResolver, key string, options ReadOptions, decode gosr.ValueDecoderFunc[T]) (T, error) {
 	var zero T
 	if r == nil || decode == nil {
@@ -103,6 +111,8 @@ func Read[T any](r gosr.PropertyResolver, key string, options ReadOptions, decod
 			if !strings.HasPrefix(child, key+propertypath.Separator) {
 				continue
 			}
+			// A descendant proves a structural mismatch. Applying a missing
+			// scalar default here would hide an incorrectly declared field.
 			property, _, err := r.Lookup(child)
 			if err != nil {
 				return zero, err

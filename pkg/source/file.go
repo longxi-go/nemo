@@ -56,6 +56,9 @@ func NewFile(name, path string, decoder codec.Decoder, optional bool) (Provider,
 
 // NewFileWithOptions bounds document reads. Only regular files (including
 // symlink targets) are accepted. Context cannot interrupt arbitrary OS opens.
+// name is a stable source identity, path is a native filesystem path, and decoder
+// must be non-nil. options.Limits must be valid; Optional suppresses only absence,
+// not malformed input, permission errors or decoder failures. No file is read here.
 func NewFileWithOptions(name, path string, decoder codec.Decoder, options FileOptions) (Provider, error) {
 	if err := options.Limits.Validate(); err != nil {
 		return nil, err

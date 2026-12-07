@@ -28,11 +28,15 @@ func (e *Environment) Snapshot() gosr.Snapshot {
 }
 
 // Lookup reads one current generation; capture Snapshot for related reads.
+// key is one exact address, including dots. A present null or empty value returns
+// found=true; it is not a request to fall back to another source or default.
 func (e *Environment) Lookup(key string) (gosr.Property, bool, error) {
 	return e.Snapshot().Lookup(key)
 }
 
 // Resolve expands against one current generation without source I/O.
+// text may contain nested keys and missing-only defaults. Invalid expressions
+// return classified errors without printing their potentially secret contents.
 func (e *Environment) Resolve(text string) (string, error) {
 	return e.Snapshot().Resolve(text)
 }

@@ -26,6 +26,9 @@ const (
 // Decoder turns one document into normalized portable values, without transport ownership.
 type (
 	Decoder interface {
+		// Decode converts one complete document to normalized property addresses.
+		// File/network ownership stays with the provider; shared decoder instances
+		// must support concurrent calls.
 		Decode([]byte) (maptypes.ValueMap, error)
 	}
 

@@ -220,6 +220,8 @@ fail candidate preparation. Expansion depth is limited to 64 and each expanded
 string to 1 MiB. Captured expansion depth still counts when a resolved reference
 is reused. Escaped output is not expanded again during later lookup.
 
+Nested placeholder keys are supported: `${${stage}.url:localhost}` expands `stage` before looking up the resulting address. Defaults apply only to missing addresses. Escaped text is not reparsed; nested keys share resolution cycle, depth, output and cancellation limits.
+
 ## Profiles and file discovery
 
 Profiles are bootstrap inputs. `WithProfiles` sets unique active names;

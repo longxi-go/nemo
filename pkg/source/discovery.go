@@ -16,6 +16,7 @@ package source
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	gosr "github.com/longxi-go/gosr/pkg/environment"
@@ -105,21 +106,22 @@ func Discover(config Discovery) ([]Provider, error) {
 		decoders[i] = decoder
 	}
 	profiles := make([]string, 0, len(config.Profiles)+1)
-	for i := len(config.Profiles) - 1; i >= 0; i-- {
-		profiles = append(profiles, config.Profiles[i])
+	// Later profiles and directories have precedence over earlier ones.
+	for _, profile := range slices.Backward(config.Profiles) {
+		profiles = append(profiles, profile)
 	}
 	profiles = append(profiles, "")
 	providers := []Provider{}
 	seen := maptypes.StringBoolMap{}
 	for _, profile := range profiles {
-		for i := len(paths) - 1; i >= 0; i-- {
+		for _, directory := range slices.Backward(paths) {
 			for _, name := range names {
 				stem := name
 				if profile != "" {
 					stem += profileFileSeparator + profile
 				}
 				for j, format := range formats {
-					path, err := filepath.Abs(filepath.Join(paths[i], stem+fileExtensionSeparator+format))
+					path, err := filepath.Abs(filepath.Join(directory, stem+fileExtensionSeparator+format))
 					if err != nil {
 						return nil, failure("", "", err)
 					}

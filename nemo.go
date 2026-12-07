@@ -29,6 +29,8 @@ type Option = environment.Option
 
 // New loads and validates the initial configuration before returning the Environment.
 // Source selection is explicit through pkg/environment options.
+// ctx must be non-nil and covers initial loading; options follow environment.New.
+// External client ownership and watch shutdown remain with the caller.
 func New(ctx context.Context, options ...Option) (*Environment, error) {
 	return environment.New(ctx, options...)
 }

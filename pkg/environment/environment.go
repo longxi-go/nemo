@@ -43,6 +43,9 @@ type Environment struct {
 }
 
 // New freezes bootstrap inputs and loads revision 1 without emitting a change.
+// ctx must be non-nil and covers the initial Fetch, resolution and validation.
+// options are applied in order and may not be nil. Providers retain ownership
+// of external clients; New neither starts Watch nor takes over client shutdown.
 func New(ctx context.Context, options ...Option) (*Environment, error) {
 	e := &Environment{
 		writer:   make(refreshGate, 1),
@@ -84,6 +87,9 @@ func New(ctx context.Context, options ...Option) (*Environment, error) {
 // Refresh serializes preparation and commits only complete valid generations.
 // Notification executes after releasing the refresh gate and may overlap other
 // Refresh notifications. Revisions describe commits, not global delivery order.
+// ctx must be non-nil and controls waiting, fetching and candidate validation.
+// A preparation error preserves the current snapshot. NotificationError instead
+// means the new revision is already visible and delivery failed after its commit.
 func (e *Environment) Refresh(ctx context.Context) error {
 	if e == nil || e.current.Load() == nil {
 		return invalid()
@@ -92,6 +98,8 @@ func (e *Environment) Refresh(ctx context.Context) error {
 	if err != nil || next == nil {
 		return err
 	}
+	// Publication callbacks may themselves read or refresh the Environment;
+	// the writer gate has already been released by refresh before delivery.
 	if e.publisher != nil {
 		if err := e.publisher.PublishEvent(ctx, Changed{
 			Old:  old,
@@ -108,15 +116,24 @@ func (e *Environment) Refresh(ctx context.Context) error {
 }
 
 func (e *Environment) refresh(ctx context.Context) (*snapshot, *snapshot, []string, error) {
+	// 1. Serialize candidate preparation and publication, not reads or change
+	// delivery. A second writer must base its revision on the last committed
+	// snapshot rather than prepare concurrently from an already-stale generation.
 	if err := e.writer.acquire(ctx); err != nil {
 		return nil, nil, nil, err
 	}
 	defer e.writer.release()
+	// 2. Fetch, resolve and validate a detached candidate. No reader observes its
+	// partially loaded values; any failure returns before the current pointer is
+	// changed, leaving the previous complete generation available.
 	old := e.current.Load()
 	next, err := e.prepare(ctx, old.revision+1)
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	// 3. Suppress no-op generations, then check cancellation at the commit
+	// boundary. Cancellation observed here rejects the candidate even when its
+	// last source or validator completed before cancellation was noticed.
 	keys := changedKeys(old, next)
 	if len(keys) == 0 {
 		return nil, nil, nil, nil
@@ -124,6 +141,8 @@ func (e *Environment) refresh(ctx context.Context) (*snapshot, *snapshot, []stri
 	if err := ctx.Err(); err != nil {
 		return nil, nil, nil, err
 	}
+	// 4. Publish through one atomic pointer store. Return both immutable snapshots
+	// to Refresh, which releases the writer gate before invoking subscribers.
 	e.current.Store(next)
 	return old, next, keys, nil
 }
@@ -135,10 +154,16 @@ func (e *Environment) prepare(ctx context.Context, revision uint64) (*snapshot, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	// 1. Load and compose sources according to provider precedence. Fetching is
+	// preparation work; property lookup against a published snapshot performs no
+	// external I/O and must never observe a provider's half-loaded response.
 	properties, err := e.fetchProperties(ctx)
 	if err != nil {
 		return nil, err
 	}
+	// 2. Resolve all placeholders against this candidate's complete input set.
+	// This keeps cross-source references within one generation and rejects cycles
+	// or expansion-limit violations before typed validators receive the snapshot.
 	resolved, err := resolution.NewWithPolicy(ctx, properties, e.limits)
 	if err != nil {
 		return nil, err
@@ -149,6 +174,9 @@ func (e *Environment) prepare(ctx context.Context, revision uint64) (*snapshot, 
 		defaults: e.defaults,
 		revision: revision,
 	}
+	// 3. Run validators on the same resolved view that readers would receive.
+	// A validation failure is classified separately from notification failure:
+	// this candidate has not been committed and can still be rejected safely.
 	for _, validate := range e.validators {
 		if err := validate(candidate); err != nil {
 			return nil, &gosr.Error{

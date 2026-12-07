@@ -43,8 +43,7 @@ func failure(code gosr.Code) error {
 }
 
 func codeOf(err error) gosr.Code {
-	var detail *gosr.Error
-	if errors.As(err, &detail) {
+	if detail, ok := errors.AsType[*gosr.Error](err); ok {
 		return detail.Code
 	}
 	return gosr.InvalidValue

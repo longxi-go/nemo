@@ -376,8 +376,7 @@ func TestDirectConversionRedactionAndCauses(t *testing.T) {
 				}
 			}
 			if test.wantCSV {
-				var parse *csv.ParseError
-				if !errors.As(err, &parse) {
+				if _, ok := errors.AsType[*csv.ParseError](err); !ok {
 					t.Fatalf("CSV cause lost: %v", err)
 				}
 			}

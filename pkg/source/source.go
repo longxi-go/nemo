@@ -32,6 +32,8 @@ type InvalidationFunc = func()
 // respect cancellation, own transport/client lifetimes, and keep I/O out of Lookup.
 type (
 	Provider interface {
+		// Fetch uses the supplied Context for one complete source retrieval.
+		// Returned sources must remain readable without further transport I/O.
 		Fetch(context.Context) (gosr.PropertySource, error)
 	}
 
@@ -42,6 +44,8 @@ type (
 	// startup is not lost. The adapter owns that transport-specific guarantee.
 	Watcher interface {
 		Provider
+		// Watch runs until cancellation or subscription termination. The callback
+		// requests a full refetch; it does not acknowledge successful publication.
 		Watch(context.Context, InvalidationFunc) error
 	}
 )

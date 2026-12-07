@@ -17,7 +17,7 @@ flowchart LR
 
 ## Configuration and request handling
 
-`Config` uses `+nemo:config:prefix=company.platform.service`. The generated
+`Config` uses `+at:props:ConfigurationProperties:prefix=company.platform.service`. The generated
 `BindProperties` method binds the nested YAML at that prefix into a Go value.
 The `required` tags reject absent values; `validateSnapshot` also checks the
 service name and address before the Environment publishes a candidate.

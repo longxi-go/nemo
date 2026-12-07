@@ -32,6 +32,8 @@ type Application struct {
 
 // New validates typed configuration before exposing the router. Providers retain
 // ownership of external clients; this example starts no background subscriptions.
+// ctx covers initial loading. provider supplies complete configuration snapshots
+// and is reused by Refresh; the caller must keep its resources available.
 func New(ctx context.Context, provider source.Provider) (*Application, error) {
 	owner, err := environment.New(ctx,
 		environment.WithProviders(provider),
@@ -60,6 +62,7 @@ func (a *Application) Snapshot() gosr.Snapshot {
 
 // Refresh rejects invalid candidates before publication. Existing Config values
 // stay unchanged; subsequent request handlers explicitly bind the new snapshot.
+// ctx controls this reload, not the HTTP server or previously returned snapshots.
 func (a *Application) Refresh(ctx context.Context) error {
 	return a.environment.Refresh(ctx)
 }

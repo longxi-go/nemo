@@ -43,6 +43,9 @@ type osProvider struct {
 // with a dot. Values stay strings, including empty strings. Aliases are errors.
 // An empty prefix includes all named entries. Unnamed entries, including Windows
 // drive-directory pseudo-variables, are excluded before prefix matching.
+// name identifies the source in provenance. prefix is stripped before key
+// normalization. Fetch does not expand placeholders; later Environment resolution
+// applies its own rules. Entry diagnostics omit potentially secret values.
 func NewOS(name, prefix string) (Provider, error) {
 	if err := validName(name); err != nil {
 		return nil, err
@@ -74,6 +77,8 @@ func (p osProvider) properties(entries []string) (maptypes.PropertyMap, error) {
 	values := make(maptypes.PropertyMap)
 	for _, entry := range entries {
 		name, value, ok := strings.Cut(entry, osAssignmentSeparator)
+		// Windows drive-directory entries start with '=' and have no ordinary
+		// variable name. Skip them before prefix matching or key validation.
 		if !ok || name == "" {
 			continue
 		}

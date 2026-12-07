@@ -39,6 +39,7 @@ func ExampleNew() {
 	if err != nil {
 		panic(err)
 	}
+	// Pin once so related property and profile reads use the same publication.
 	view := app.Snapshot()
 	name, err := view.Resolve("${app.name}")
 	if err != nil {

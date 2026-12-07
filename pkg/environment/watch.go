@@ -29,6 +29,8 @@ import (
 // exits cancel the remaining loops.
 // Publisher and error-handler callbacks run outside the refresh gate and may call
 // Snapshot, Lookup or Refresh. Concurrent callback invocations may overlap.
+// ctx must be non-nil and owns this blocking watch session, including provider
+// goroutines. Callers must cancel it and wait for Watch before closing clients.
 func (e *Environment) Watch(ctx context.Context) error {
 	if e == nil || e.current.Load() == nil || ctx == nil {
 		return invalid()
@@ -66,6 +68,8 @@ func (e *Environment) Watch(ctx context.Context) error {
 		result = ctx.Err()
 	}
 	cancel()
+	// Join providers and the worker so no invalidation or reload callback can
+	// access caller-owned clients after Watch has returned.
 	group.Wait()
 	<-coordinator.done
 	if ctx.Err() != nil {

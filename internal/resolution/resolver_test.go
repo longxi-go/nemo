@@ -150,7 +150,7 @@ func TestStrictUnusedAndLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := maptypes.PropertyMap{}
-	for i := 0; i < 66; i++ {
+	for i := range 66 {
 		text := "ok"
 		if i < 65 {
 			text = fmt.Sprintf("${k%02d}", i+1)

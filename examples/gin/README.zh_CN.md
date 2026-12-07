@@ -17,7 +17,7 @@ flowchart LR
 
 ## 配置与请求处理
 
-`Config` 使用 `+nemo:config:prefix=company.platform.service`。生成的
+`Config` 使用 `+at:props:ConfigurationProperties:prefix=company.platform.service`。生成的
 `BindProperties` 方法将 YAML 中该多层前缀下的属性绑定为 Go 值。`required`
 标签检查属性是否存在；Environment 发布候选快照前，`validateSnapshot` 还会
 校验服务名称和地址。

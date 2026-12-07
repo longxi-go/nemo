@@ -42,11 +42,10 @@ func validateTags(raw string) error {
 		if raw == "" {
 			break
 		}
-		colon := strings.Index(raw, tagValueSeparator)
-		if colon < 1 {
+		name, rest, found := strings.Cut(raw, tagValueSeparator)
+		if !found || name == "" {
 			return errors.New(malformedStructTagMessage)
 		}
-		name := raw[:colon]
 		if strings.ContainsAny(name, invalidTagNameCharacters) {
 			return errors.New(malformedTagNameMessage)
 		}
@@ -54,7 +53,6 @@ func validateTags(raw string) error {
 			return fmt.Errorf(duplicateTagFormat, name)
 		}
 		seen[name] = true
-		rest := raw[colon+len(tagValueSeparator):]
 		if len(rest) == 0 || rest[0] != tagQuote {
 			return errors.New(tagValueMustBeQuotedMessage)
 		}

@@ -49,8 +49,7 @@ func (input ObjectInput) Wrap(err error) error {
 	if err == nil {
 		return nil
 	}
-	var absolute *absoluteResolutionError
-	if errors.As(err, &absolute) {
+	if _, ok := errors.AsType[*absoluteResolutionError](err); ok {
 		return err
 	}
 	var original *gosr.Error

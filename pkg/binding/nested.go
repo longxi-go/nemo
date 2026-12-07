@@ -37,6 +37,8 @@ const (
 // separators. Two object paths producing one address are ambiguous and rejected,
 // even when their values agree. Independently addressed source properties retain
 // exact Lookup precedence over this explicit binding-only projection.
+// r must be non-nil. key names the nested object's address; required rejects
+// absence but does not make a present scalar acceptable as an object.
 func Nested(r gosr.PropertyResolver, key string, required bool) (gosr.PropertyResolver, error) {
 	if r == nil {
 		return nil, &gosr.Error{
@@ -166,6 +168,8 @@ type objectResolver struct {
 
 func (r objectResolver) Lookup(key string) (gosr.Property, bool, error) {
 	property, found, err := r.PropertyResolver.Lookup(key)
+	// Projection is a binding view, not a new property-precedence layer.
+	// An exact source address or source failure always wins over projection.
 	if found || err != nil {
 		return property, found, err
 	}
