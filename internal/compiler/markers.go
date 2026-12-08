@@ -39,6 +39,7 @@ type scannedSource struct {
 }
 
 func scanDeclarations(files []string, compiler *annotation.SourceCompiler) (scannedSource, error) {
+	// 1. Parse authored files only; stale generated declarations cannot contribute metadata.
 	var source scannedSource
 	for _, path := range files {
 		if isGeneratedFileName(filepath.Base(path)) {
@@ -53,6 +54,8 @@ func scanDeclarations(files []string, compiler *annotation.SourceCompiler) (scan
 		if err != nil {
 			return source, err
 		}
+		// 2. Parse every comment group so invalid sites and unrelated schema errors
+		// are diagnosed before selecting the canonical configuration schema.
 		targets := annotationTargets(input)
 		for _, comments := range input.Comments {
 			usages, err := file.Parse(comments, targets[comments])
@@ -73,11 +76,14 @@ func scanDeclarations(files []string, compiler *annotation.SourceCompiler) (scan
 				source.declarations = append(source.declarations, declarations...)
 			}
 		}
+		// 3. Reserve package-level authored names before allocating generated symbols.
 		source.names = append(source.names, sourceNames(input)...)
 	}
 	return source, nil
 }
 
+// configurationDeclarations accepts only package-level type specs attached to
+// the exact parsed comment group; function-local structs cannot receive methods.
 func configurationDeclarations(file *ast.File, comments *ast.CommentGroup, usage core.Usage) ([]declaration, error) {
 	var declarations []declaration
 	for _, node := range file.Decls {
@@ -104,6 +110,7 @@ func configurationDeclarations(file *ast.File, comments *ast.CommentGroup, usage
 }
 
 func configurationDeclaration(selected *ast.TypeSpec, usage core.Usage) (declaration, error) {
+	// Generated receivers require an ordinary non-generic named struct declaration.
 	if selected.TypeParams != nil || selected.Assign.IsValid() {
 		return declaration{}, fmt.Errorf(genericOrAliasConfigUnsupportedFormat, usage.Position, selected.Name)
 	}
@@ -127,6 +134,8 @@ func configurationDeclaration(selected *ast.TypeSpec, usage core.Usage) (declara
 	}, nil
 }
 
+// sourceNames collects declarations that can collide with generated package names.
+// Receiver methods belong to their receiver type method set, not the package namespace.
 func sourceNames(file *ast.File) []string {
 	var names []string
 	for _, node := range file.Decls {

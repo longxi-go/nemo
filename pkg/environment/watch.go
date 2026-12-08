@@ -35,6 +35,7 @@ func (e *Environment) Watch(ctx context.Context) error {
 	if e == nil || e.current.Load() == nil || ctx == nil {
 		return invalid()
 	}
+	// 1. Reserve this instance for one subscription group until all work joins.
 	if !e.watching.CompareAndSwap(false, true) {
 		return invalid()
 	}
@@ -48,6 +49,7 @@ func (e *Environment) Watch(ctx context.Context) error {
 	if len(watchers) == 0 {
 		return nil
 	}
+	// 2. Share cancellation across provider loops and the coalescing worker.
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := make(chan error, len(watchers))
@@ -61,6 +63,8 @@ func (e *Environment) Watch(ctx context.Context) error {
 		}
 		group.Go(watch)
 	}
+	// 3. Any terminal provider exit ends the group. Cancel before joining so
+	// remaining loops and an in-flight refresh can release their resources.
 	var result error
 	select {
 	case result = <-results:

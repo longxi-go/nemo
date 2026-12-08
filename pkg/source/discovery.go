@@ -51,6 +51,8 @@ type Discovery struct {
 // Source names namespace native absolute paths; they are opaque identities, not
 // file URIs. Discovery does not resolve symlinks or filesystem case aliases.
 func Discover(config Discovery) ([]Provider, error) {
+	// 1. Resolve defaults and validate selectors before constructing providers;
+	// discovery itself performs no file reads.
 	policy := config.Limits
 	if policy == (limits.Policy{}) {
 		policy = limits.Default()
@@ -85,6 +87,8 @@ func Discover(config Discovery) ([]Provider, error) {
 			return nil, err
 		}
 	}
+	// 2. Resolve each requested extension once without changing its filename
+	// spelling or treating registry insertion order as source precedence.
 	lookup := config.Decoders
 	if lookup == nil {
 		var err error
@@ -105,6 +109,8 @@ func Discover(config Discovery) ([]Provider, error) {
 		}
 		decoders[i] = decoder
 	}
+	// 3. Enumerate the precedence product, keeping the first occurrence of
+	// each absolute lexical path and charging only distinct providers.
 	profiles := make([]string, 0, len(config.Profiles)+1)
 	// Later profiles and directories have precedence over earlier ones.
 	for _, profile := range slices.Backward(config.Profiles) {

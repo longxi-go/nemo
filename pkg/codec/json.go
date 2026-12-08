@@ -47,12 +47,15 @@ func jsonValue(decoder *json.Decoder, depth int) (any, error) {
 	if depth > maxDocumentDepth {
 		return nil, decodeError(nil)
 	}
+	// 1. Consume one value token at a bounded nesting depth. Delimiters keep
+	// container traversal in this parser so duplicate members cannot disappear.
 	token, err := decoder.Token()
 	if err != nil {
 		return nil, err
 	}
 	switch token {
 	case jsonObjectStart:
+		// 2. Check each member name before its child enters the object map.
 		object := make(maptypes.StringAnyMap)
 		for decoder.More() {
 			keyToken, err := decoder.Token()
@@ -75,6 +78,7 @@ func jsonValue(decoder *json.Decoder, depth int) (any, error) {
 		_, err := decoder.Token()
 		return object, err
 	case jsonArrayStart:
+		// 3. Preserve element order and apply the same depth bound to children.
 		list := []any{}
 		for decoder.More() {
 			child, err := jsonValue(decoder, depth+1)

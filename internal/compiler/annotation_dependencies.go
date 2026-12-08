@@ -25,6 +25,8 @@ import (
 // The full package scan produces the same retention input as other consumers of
 // the shared compiler. Domain output never rewrites its ownership or fingerprint.
 func annotationDependencyOutput(pkg *packages.Package, compiler *annotation.SourceCompiler, owned bool) (*output, error) {
+	// An existing retention file must still be emitted when its import set becomes
+	// empty; returning nil here would leave stale annotation dependencies behind.
 	if len(compiler.DependencyImports(pkg.PkgPath)) == 0 && !owned {
 		return nil, nil
 	}

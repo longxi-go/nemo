@@ -49,6 +49,8 @@ func (input ObjectInput) Wrap(err error) error {
 	if err == nil {
 		return nil
 	}
+	// 1. Absolute references and errors outside this element retain their
+	// original address rather than acquiring a misleading element path.
 	if _, ok := errors.AsType[*absoluteResolutionError](err); ok {
 		return err
 	}
@@ -62,6 +64,8 @@ func (input ObjectInput) Wrap(err error) error {
 	} else if !descendant {
 		return err
 	}
+	// 2. Copy the diagnostic and path before adding element context; the
+	// original error may also be retained by another caller.
 	copy := *original
 	copy.Cause = err
 	copy.Path = slices.Clone(input.path)

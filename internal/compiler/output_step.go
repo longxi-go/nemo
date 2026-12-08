@@ -31,15 +31,18 @@ const (
 )
 
 func finishGeneration(ctx context.Context, g *generation) error {
+	// 1. Report only outputs whose final overlay has passed validation.
 	if !g.validated {
 		return errors.New(outputRequiresValidatedGeneratedOverlayMessage)
 	}
 	for _, out := range g.outputs {
 		g.report.Files = append(g.report.Files, out.file)
 	}
+	// Inspection describes prospective files without requiring fresh disk bytes.
 	if g.inspect {
 		return nil
 	}
+	// 2. Recheck destination ownership before comparison or any publication.
 	for _, out := range g.outputs {
 		old, _, err := readGeneratedOutput(out.file.Path)
 		if err != nil {
@@ -55,6 +58,8 @@ func finishGeneration(ctx context.Context, g *generation) error {
 	if g.options.Check {
 		return nil
 	}
+	// 3. Delegate set preflight, staging and per-file replacement to the shared
+	// committer. A late filesystem failure may still leave earlier files replaced.
 	set, err := outputArtifacts(g.outputs)
 	if err != nil {
 		return err
@@ -65,6 +70,7 @@ func finishGeneration(ctx context.Context, g *generation) error {
 }
 
 func ownsGeneratedOutput(path string, current []byte) bool {
+	// The shared retention artifact keeps its Gosr owner even in a Nemo invocation.
 	if filepath.Base(path) == annotationDependencyFileName {
 		return annotation.DependencyGenerator.Owns(current)
 	}

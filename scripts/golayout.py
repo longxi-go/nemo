@@ -23,7 +23,8 @@ def run(root: Path, operation: str) -> int:
     """Resolve a checksum-verified module without relying on sibling checkouts."""
     go = os.environ.get("GO", "go")
     env = verification_environment()
-    # Download metadata may write go.sum; require the complete tool graph first.
+    # 1. Verify the complete tool graph before downloading metadata, which
+    # could otherwise fill missing checksums in the tracked go.sum.
     verified = subprocess.run(
         [go, "-C", str(root), "list", "-mod=readonly", "-deps",
          "github.com/longxi-go/golayout/cmd/golayout"],
@@ -44,10 +45,13 @@ def run(root: Path, operation: str) -> int:
             raise ValueError("expected an absolute module directory")
     except ValueError as error:
         raise ValueError(f"Invalid golayout download metadata: {error}") from error
+    # 2. Invoke only the declared dependency script; local sibling checkouts
+    # do not choose the formatter or duplicate its implementation.
     script_name, mode = OPERATIONS[operation]
     script = Path(directory) / "scripts" / script_name
     if not script.is_file():
         raise ValueError(f"Pinned golayout script is missing: {script}")
+    # 3. Derive the target language from the owning module before delegation.
     language = read_module(root / "go.mod").get("Go")
     if not language:
         raise ValueError("A go directive is required in go.mod")

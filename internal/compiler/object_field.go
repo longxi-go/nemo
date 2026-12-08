@@ -23,15 +23,19 @@ const (
 	nestedStructDefaultsBelongOnScalarFieldsMessage = "nested struct defaults belong on scalar fields"
 )
 
+// objectField claims nested structs while leaving text-unmarshal types to scalar
+// decoding. A claimed type may return a validation error instead of a usable model.
 func (m *modeler) objectField(declared types.Type, value *fieldModel) (bool, error) {
 	typ := types.Unalias(declared)
 	inner := typ
 	renderType := declared
+	// Helpers receive the pointee type; Pointer separately drives allocation.
 	if ptr, ok := typ.(*types.Pointer); ok {
 		inner = types.Unalias(ptr.Elem())
 		renderType = ptr.Elem()
 		value.Pointer = true
 	}
+	// Prefer the explicit binder contract of a foreign type over inspecting its fields.
 	if nested, ok := inner.(*types.Named); ok {
 		if _, isStruct := nested.Underlying().(*types.Struct); isStruct &&
 			externalBindable(nested, m.pkg.Types, m.bindable) &&
@@ -49,6 +53,8 @@ func (m *modeler) objectField(declared types.Type, value *fieldModel) (bool, err
 			return true, nil
 		}
 	}
+	// Remaining structs must be modeled locally; objectHelper rejects foreign
+	// named types that expose neither a static binder nor text decoding.
 	if _, isStruct := inner.Underlying().(*types.Struct); isStruct && !hasTextType(inner) {
 		if value.HasDefault {
 			return true, errors.New(nestedStructDefaultsBelongOnScalarFieldsMessage)

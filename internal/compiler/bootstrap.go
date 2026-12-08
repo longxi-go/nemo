@@ -33,10 +33,12 @@ func (*%s) PropertyPrefix() string {
 )
 
 // bootstrapSource exposes only generated method signatures, permitting first
-// generation without suppressing unrelated errors in the authored package.
+// generation without suppressing unrelated errors in the authored package. Its
+// no-op bodies exist only in the type-loading overlay and are never published.
 func bootstrapSource(packageName string, source scannedSource) []byte {
 	var stub strings.Builder
 	fmt.Fprintf(&stub, bootstrapPackageFormat, packageName)
+	// An empty package replaces stale generated declarations during type loading.
 	if len(source.declarations) == 0 {
 		return []byte(stub.String())
 	}

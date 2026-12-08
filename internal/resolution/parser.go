@@ -77,6 +77,8 @@ func (p parser) expandAt(text string, depth int, out *expansion) (int, error) {
 	if depth > maxDepth {
 		return 0, failure(gosr.ResolutionLimit)
 	}
+	// 1. Scan literal bytes and escaped prefixes without interpreting emitted
+	// text a second time. Nested defaults append into the same bounded output.
 	height := 0
 	for i := 0; i < len(text); {
 		if err := p.checkAt(i); err != nil {
@@ -91,6 +93,8 @@ func (p parser) expandAt(text string, depth int, out *expansion) (int, error) {
 			if err != nil {
 				return 0, err
 			}
+			// 2. Expand the key before lookup. Its height shares the reference
+			// budget, and expanded identities must not appear in diagnostics.
 			keyEnd := end
 			if colon >= 0 {
 				keyEnd = colon
@@ -118,6 +122,8 @@ func (p parser) expandAt(text string, depth int, out *expansion) (int, error) {
 			if err != nil {
 				return 0, reference.failure(codeOf(err), err)
 			}
+			// 3. Defaults handle absence only; a present non-scalar or operand
+			// failure cannot be hidden by the default branch.
 			if !found {
 				if colon < 0 {
 					return 0, reference.failure(gosr.MissingProperty, nil)
@@ -133,6 +139,8 @@ func (p parser) expandAt(text string, depth int, out *expansion) (int, error) {
 					return 0, reference.failure(gosr.InvalidValue, nil)
 				}
 			}
+			// 4. Carry cached operand height across property boundaries so an
+			// earlier expansion cannot reset the depth limit.
 			h = max(h, keyHeight) + 1
 			if depth+h > maxDepth {
 				return 0, failure(gosr.ResolutionLimit)

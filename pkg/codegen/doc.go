@@ -26,8 +26,8 @@
 // scalar pointers, scalar lists, string-keyed maps, and named or anonymous local
 // nested structs. Object collections and recursive object pointers use typed
 // helpers with bounded traversal. External nested structs must implement
-// BindProperties or UnmarshalText. Generic structs, bound embedded fields,
-// interfaces, channels, functions, arrays and nested collections are rejected.
+// the Gosr Bindable contract or UnmarshalText. Generic structs, bound embedded
+// fields, interfaces, channels, functions, arrays and nested collections are rejected.
 // Unexported fields require property:"-".
 //
 // Generated binders prepare a separate candidate and assign it after all fields
@@ -44,8 +44,8 @@
 //
 // Replacement requires regular files with canonical leading generated notices:
 // binding output uses the nemo notice, and shared annotation imports use the
-// gosr notice. Handwritten files and symlinks are rejected. Removing a final annotation replaces
-// owned output with a package-only generated file after validation removes obsolete
-// methods. Check mode rejects stale methods until regeneration. Generated source
+// gosr notice. Handwritten files and symlinks are rejected. Removing a final
+// annotation replaces owned output with a package-only generated file after
+// validation removes obsolete methods. Check mode rejects stale methods until regeneration. Generated source
 // is formatted with golayout before validation and writing.
 package codegen

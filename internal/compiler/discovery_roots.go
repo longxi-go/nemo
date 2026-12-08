@@ -55,6 +55,7 @@ type discoveryModule struct {
 // metadata resolves import-path roots without reading any Go source; wildcard
 // matching itself remains the Go command's responsibility.
 func discoveryRoots(ctx context.Context, options Options) ([]discoveryRoot, error) {
+	// 1. Classify explicit files and local paths without asking Go to read source.
 	base := options.Dir
 	if base == "" {
 		base = currentDirectory
@@ -94,6 +95,7 @@ func discoveryRoots(ctx context.Context, options Options) ([]discoveryRoot, erro
 	if len(imports) == 0 && len(selected) == 0 {
 		return selected, nil
 	}
+	// 2. Include local module trees that a later type load may import.
 	modules, err := discoveryModules(ctx, options.Dir)
 	if err != nil {
 		return nil, err
@@ -109,6 +111,7 @@ func discoveryRoots(ctx context.Context, options Options) ([]discoveryRoot, erro
 			})
 		}
 	}
+	// 3. Resolve import-pattern safety prefixes; Go still decides which packages match.
 	for _, pattern := range imports {
 		prefix, _, wildcard := strings.Cut(pattern, packageWildcard)
 		for _, module := range modules {
@@ -146,6 +149,8 @@ func discoveryPatternRoot(base, pattern string) discoveryRoot {
 		root.dir = filepath.Join(base, root.dir)
 	}
 	root.dir = filepath.Clean(root.dir)
+	// Start at the directory containing the wildcard prefix. This intentionally
+	// over-approximates matching directories so special files are masked first.
 	prefix, _, recursive := strings.Cut(pattern, packageWildcard)
 	if recursive {
 		dir, _ := filepath.Split(prefix)
@@ -167,6 +172,7 @@ func discoveryModules(ctx context.Context, dir string) ([]discoveryModule, error
 	if err != nil {
 		return nil, fmt.Errorf(discoverModuleRootsFormat, errors.Join(ctx.Err(), err))
 	}
+	// go list emits consecutive JSON objects rather than a single JSON array.
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	var modules []discoveryModule
 	for {

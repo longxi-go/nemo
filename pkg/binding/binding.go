@@ -102,6 +102,8 @@ func Read[T any](r gosr.PropertyResolver, key string, options ReadOptions, decod
 			Code: gosr.InvalidState,
 		}
 	}
+	// 1. Prefer the exact address; descendants indicate a type mismatch, not
+	// a missing scalar eligible for a default.
 	p, found, err := r.Lookup(key)
 	if err != nil {
 		return zero, err
@@ -125,6 +127,7 @@ func Read[T any](r gosr.PropertyResolver, key string, options ReadOptions, decod
 			}
 		}
 	}
+	// 2. Apply defaults only after ruling out exact and structural presence.
 	if !found && options.HasDefault {
 		p.Value = gosr.String(options.Default)
 		found = true
@@ -138,6 +141,7 @@ func Read[T any](r gosr.PropertyResolver, key string, options ReadOptions, decod
 		}
 		return zero, nil
 	}
+	// 3. Attach safe property provenance while retaining the converter cause.
 	value, err := decode(p.Value)
 	if err != nil {
 		return zero, &gosr.Error{

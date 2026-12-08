@@ -28,12 +28,14 @@ const (
 )
 
 func formatGeneration(_ context.Context, g *generation) error {
+	// 1. Resolve language policy from each output owner, including workspace modules.
 	versions := make(maptypes.StringMap[string], len(g.analysis.packages))
 	for _, pkg := range g.analysis.packages {
 		if pkg.Module != nil && pkg.Module.GoVersion != "" {
 			versions[pkg.PkgPath] = goLanguageVersionPrefix + pkg.Module.GoVersion
 		}
 	}
+	// 2. Replace both the artifact and overlay with the same formatted source.
 	for i := range g.outputs {
 		out := &g.outputs[i]
 		langVersion, ok := versions[out.file.Package]

@@ -33,7 +33,10 @@ const (
 )
 
 // Policy sets document, source and candidate resource limits. Fields must be
-// positive. Constructors with an omitted policy use Default.
+// positive. MaxValueBytes counts admitted addresses, member names and scalar
+// text; MaxResolvedBytes independently counts expanded output. Parser and binding
+// depth limits may be stricter than MaxValueDepth. Constructors that permit an
+// omitted policy use Default; Validate rejects a zero policy.
 type Policy struct {
 	MaxDocumentBytes int64
 	MaxSources       int

@@ -63,6 +63,7 @@ func (m *modeler) diagnostic(field *types.Var, message string) error {
 }
 
 func (m *modeler) objectHelper(declared types.Type) (string, error) {
+	// 1. Reuse modeled identities, but reject unsupported generic or foreign layouts.
 	typ := types.Unalias(declared)
 	named, isNamed := typ.(*types.Named)
 	if isNamed && named.TypeArgs().Len() > 0 {
@@ -83,11 +84,14 @@ func (m *modeler) objectHelper(declared types.Type) (string, error) {
 		preferred = namedObjectHelperPrefix + named.Obj().Name()
 	}
 	helper := m.identifiers.take(preferred)
+	// 2. Reserve before visiting fields so recursive pointers resolve to this helper.
+	// A later failure aborts the entire invocation; partial models are never emitted.
 	m.helpers[typ] = helper
 	model := helperModel{
 		Name: helper,
 		Type: m.typeName(declared),
 	}
+	// 3. Preserve declaration order and reject duplicate or ancestor property paths.
 	keys := make(maptypes.StringBoolMap)
 	for i := 0; i < st.NumFields(); i++ {
 		field := st.Field(i)
@@ -98,6 +102,7 @@ func (m *modeler) objectHelper(declared types.Type) (string, error) {
 		if skip {
 			continue
 		}
+		// The separator boundary keeps sibling keys such as a and ab distinct.
 		for key := range keys {
 			if key == value.Key ||
 				strings.HasPrefix(key, value.Key+propertypath.Separator) ||

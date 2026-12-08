@@ -43,6 +43,7 @@ func annotationTargets(file *ast.File) map[*ast.CommentGroup]core.Target {
 					target = core.InterfaceTarget
 				}
 				comments := annotation.TypeComments(node, typed)
+				// A shared declaration comment cannot select two incompatible targets.
 				if previous, exists := targets[comments]; exists && previous != target {
 					target = ""
 				}
@@ -59,6 +60,7 @@ func annotationTargets(file *ast.File) map[*ast.CommentGroup]core.Target {
 				targets[field.Doc] = core.FieldTarget
 			}
 		case *ast.InterfaceType:
+			// Embedded interfaces are not method declarations.
 			for _, field := range node.Methods.List {
 				if _, method := field.Type.(*ast.FuncType); method {
 					targets[field.Doc] = core.MethodTarget

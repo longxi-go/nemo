@@ -26,19 +26,25 @@ import (
 type Options struct {
 	// Builtins adds framework-provided shorthand bindings without changing canonical identities.
 	Builtins []core.Builtin
-	Dir      string
-	Roots    []string
-	Check    bool
+	// Dir is the package-loader working directory; empty uses the process directory.
+	Dir string
+	// Roots accepts Go package patterns and defaults to the current package.
+	Roots []string
+	// Check compares validated output with disk instead of committing it.
+	Check bool
 }
 
-// File describes a selected package output and its annotated types.
+// File describes a selected package output and its annotated types. Types is
+// empty for shared annotation-retention files and package-only stale replacements.
 type File struct {
 	Path    string
 	Package string
 	Types   []string
 }
 
-// Report identifies outputs after complete generated-source validation.
+// Report identifies outputs after complete generated-source validation. Its
+// slices belong to the returned report; an error can accompany an uncommitted
+// report or a partially committed set after a filesystem failure.
 type Report struct {
 	Files []File
 }
@@ -46,12 +52,15 @@ type Report struct {
 // Run generates only after all selected packages pass full overlay type validation.
 // ctx must be non-nil and covers loading, validation and output. options selects
 // owned packages; Check compares output without writing. A report accompanying
-// an error does not indicate that the described files were committed.
+// an error does not indicate that the described files were committed. Callers must
+// serialize generation with other writers to the same source and output paths.
 func Run(ctx context.Context, options Options) (Report, error) {
 	return run(ctx, options, false)
 }
 
-// Inspect validates and describes prospective output without mutating source or modules.
+// Inspect validates and describes prospective output without mutating source or
+// module metadata. It requires a non-nil ctx and ignores options.Check: stale or
+// absent output is permitted when its prospective replacement validates.
 func Inspect(ctx context.Context, options Options) (Report, error) {
 	return run(ctx, options, true)
 }

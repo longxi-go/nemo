@@ -34,6 +34,8 @@ type (
 	Provider interface {
 		// Fetch uses the supplied Context for one complete source retrieval.
 		// Returned sources must remain readable without further transport I/O.
+		// The context must be non-nil and applies only to this retrieval.
+		// Fetch may overlap Watch or another Fetch when shared by callers.
 		Fetch(context.Context) (gosr.PropertySource, error)
 	}
 
@@ -46,6 +48,8 @@ type (
 		Provider
 		// Watch runs until cancellation or subscription termination. The callback
 		// requests a full refetch; it does not acknowledge successful publication.
+		// Both context and callback must be non-nil; cancellation must stop the
+		// subscription and all callback invocations before returning.
 		Watch(context.Context, InvalidationFunc) error
 	}
 )

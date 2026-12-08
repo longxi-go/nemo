@@ -33,11 +33,13 @@ const (
 
 func buildModels(a analysis) ([]preparedPackage, error) {
 	var models []preparedPackage
+	// 1. Keep only annotated packages or packages with stale owned binder output.
 	for _, pkg := range a.packages {
 		decls := a.declarations[pkg.PkgPath]
 		if len(decls) == 0 && !a.owned[pkg.PkgPath] {
 			continue
 		}
+		// 2. Reserve authored names once for all models and imports in this package.
 		m := modeler{
 			pkg:         pkg,
 			identifiers: newIdentifiers(pkg.Types.Scope().Names()),
@@ -59,6 +61,7 @@ func buildModels(a analysis) ([]preparedPackage, error) {
 			Path:    filepath.Join(filepath.Dir(pkg.GoFiles[0]), generatedFileName),
 			Package: pkg.PkgPath,
 		}
+		// 3. Model all binders before classifying cycles among their shared helpers.
 		for _, d := range decls {
 			named, ok := pkg.Types.Scope().Lookup(d.name).Type().(*types.Named)
 			if !ok {
@@ -78,6 +81,7 @@ func buildModels(a analysis) ([]preparedPackage, error) {
 		markRecursivePointers(m.models)
 		model.Helpers = m.models
 		model.NewPointer = m.newPointer
+		// Empty stale-output replacements intentionally carry no imports.
 		if len(decls) > 0 {
 			entries, err := m.imports.List()
 			if err != nil {
@@ -93,6 +97,7 @@ func buildModels(a analysis) ([]preparedPackage, error) {
 			file:  info,
 		})
 	}
+	// 4. Keep output/report order independent of package-loader traversal.
 	sort.Slice(models, func(i, j int) bool {
 		return models[i].file.Path < models[j].file.Path
 	})

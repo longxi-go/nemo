@@ -12,5 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package main provides the nemoctl executable for generating and checking static configuration binders.
+// Package main provides the nemoctl executable for generating and checking static
+// configuration binders. Command parsing and compiler orchestration belong to
+// internal/command; this entry point reports failures on stderr with exit status 1.
 package main

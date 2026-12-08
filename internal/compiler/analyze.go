@@ -35,18 +35,21 @@ const (
 	refusingOutputInsideModuleCacheFormat     = "refusing output inside module cache: %s"
 )
 
+// analyze separates syntax discovery from typed loading so missing or stale
+// generated methods cannot prevent a package from generating its replacement.
 func analyze(ctx context.Context, o Options) (analysis, error) {
 	a := analysis{
 		declarations: make(maptypes.StringMap[[]declaration]),
 		owned:        make(maptypes.StringBoolMap),
 		overlay:      make(maptypes.StringBytesMap),
 	}
+	// 1. Mask special output files before Go performs package discovery.
 	var err error
 	a.overlay, err = discoveryOverlay(ctx, o)
 	if err != nil {
 		return a, err
 	}
-	// Discovery deliberately requests no type information: first-generation callers
+	// 2. Discovery deliberately requests no type information: first-generation callers
 	// can refer to methods that are provided only by the forthcoming overlay.
 	config := loadConfig(ctx, o, a.overlay)
 	config.Mode = packageload.MetadataMode
@@ -64,6 +67,7 @@ func analyze(ctx context.Context, o Options) (analysis, error) {
 	if err != nil {
 		return a, err
 	}
+	// 3. Inspect complete selected packages before building signature-only overlays.
 	for _, pkg := range initial {
 		if len(pkg.GoFiles) == 0 {
 			return a, fmt.Errorf(packageNoGoFilesFormat, pkg.PkgPath)
@@ -87,7 +91,9 @@ func analyze(ctx context.Context, o Options) (analysis, error) {
 			return a, err
 		}
 		a.declarations[pkg.PkgPath] = source.declarations
+		// Existing owned output also selects a package for stale-output cleanup.
 		if len(source.declarations) > 0 || a.owned[pkg.PkgPath] || dependencyOwned || len(annotations.Dependencies()) > 0 {
+			// Generation belongs to the source module and must never mutate its cache.
 			if pkg.Module != nil && !pkg.Module.Main {
 				return a, fmt.Errorf(packageIsADependencyGenerateItInItsFormat, pkg.PkgPath)
 			}
@@ -117,6 +123,8 @@ func analyze(ctx context.Context, o Options) (analysis, error) {
 			}
 		}
 	}
+	// 4. Type-check authored code against the temporary signatures, then inspect
+	// actual destinations hidden by discovery placeholders, including imports.
 	a.packages, err = packageload.Load(loadConfig(ctx, o, a.overlay), roots(o)...)
 	if err != nil {
 		return a, err

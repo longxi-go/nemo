@@ -20,9 +20,12 @@ import core "github.com/longxi-go/gosr/pkg/annotation"
 type Options struct {
 	// Builtins adds framework-provided shorthand bindings without changing canonical identities.
 	Builtins []core.Builtin
-	Dir      string
-	Roots    []string
-	Check    bool
+	// Dir is the package-loader working directory; empty uses the process directory.
+	Dir string
+	// Roots uses Go package patterns and defaults to the current package.
+	Roots []string
+	// Check compares validated output with disk instead of committing it.
+	Check bool
 }
 
 // File describes deterministic output without exposing compiler implementation state.

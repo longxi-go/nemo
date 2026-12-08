@@ -24,7 +24,10 @@ const (
 	objectCollectionDefaultsAreUnsupportedMessage = "object collection defaults are unsupported"
 )
 
+// objectCollection claims only struct-element collections. A false result leaves
+// scalar decoding to the caller; a true result may still carry a model error.
 func (m *modeler) objectCollection(declared types.Type, field *fieldModel) (bool, error) {
+	// 1. Preserve text-decoding precedence and restrict object maps to string keys.
 	typ := types.Unalias(declared)
 	if hasTextType(typ) {
 		return false, nil
@@ -44,6 +47,7 @@ func (m *modeler) objectCollection(declared types.Type, field *fieldModel) (bool
 	default:
 		return false, nil
 	}
+	// 2. Inspect one pointer layer without losing the declared element expression.
 	base := types.Unalias(element)
 	pointer := false
 	if ptr, ok := base.(*types.Pointer); ok {
@@ -56,6 +60,7 @@ func (m *modeler) objectCollection(declared types.Type, field *fieldModel) (bool
 	if field.HasDefault {
 		return true, errors.New(objectCollectionDefaultsAreUnsupportedMessage)
 	}
+	// 3. Reuse an external static binder when available; otherwise model its fields.
 	object := &objectModel{
 		Type:    m.typeName(element),
 		Pointer: pointer,
@@ -80,6 +85,7 @@ func (m *modeler) objectCollection(declared types.Type, field *fieldModel) (bool
 	field.Mode = mode
 	field.Type = m.typeName(declared)
 	field.Element = object
+	// Generated map binding sorts keys to make diagnostics and traversal stable.
 	if mode == fieldModeMap {
 		m.imports.Add(sortPackagePath, m.names.Sort)
 	}

@@ -21,6 +21,7 @@ import "github.com/longxi-go/nemo/pkg/maptypes"
 // traversal/declaration order. Collection edges participate in reachability but
 // need no absence gate: missing/empty collections already terminate traversal.
 func markRecursivePointers(models []helperModel) {
+	// 1. Build all local helper edges, including collection-mediated cycles.
 	edges := make(maptypes.StringMap[[]string], len(models))
 	for _, model := range models {
 		for _, field := range model.Fields {
@@ -30,6 +31,7 @@ func markRecursivePointers(models []helperModel) {
 			}
 		}
 	}
+	// 2. Gate every local pointer whose destination can reach its owning helper.
 	for i := range models {
 		for j := range models[i].Fields {
 			field := &models[i].Fields[j]
@@ -48,6 +50,8 @@ func objectEdge(field fieldModel) string {
 	return ""
 }
 
+// reachable includes the zero-length path start==goal for direct self-recursion.
+// Its visited set terminates cyclic graphs without depending on traversal order.
 func reachable(edges maptypes.StringMap[[]string], start, goal string) bool {
 	pending := []string{start}
 	seen := make(maptypes.StringBoolMap)

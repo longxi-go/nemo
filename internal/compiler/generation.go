@@ -24,6 +24,8 @@ type declaration struct {
 	prefix string
 }
 
+// analysis retains selected package metadata and invocation-local overlays; no
+// discovered or bootstrap source is written to the destination during analysis.
 type analysis struct {
 	packages          []*packages.Package
 	declarations      maptypes.StringMap[[]declaration]
@@ -33,7 +35,8 @@ type analysis struct {
 }
 
 // generation stores the semantic models and rendered output for one compiler
-// invocation. Pipeline steps share this typed state.
+// invocation. Pipeline steps share this typed state sequentially; validated is set
+// only after the complete final overlay passes typed loading.
 type generation struct {
 	options   Options
 	inspect   bool

@@ -39,6 +39,8 @@ func (e *Environment) fetchProperties(ctx context.Context) (maptypes.PropertyMap
 		properties: properties,
 	}
 	seen := maptypes.StringBoolMap{}
+	// 1. Fetch in precedence order and reject duplicate snapshot identities,
+	// including empty sources, before admitting their properties.
 	for _, provider := range e.providers {
 		loaded, err := provider.Fetch(ctx)
 		if err != nil {
@@ -77,6 +79,7 @@ func (e *Environment) fetchProperties(ctx context.Context) (maptypes.PropertyMap
 			}
 		}
 		seen[name] = true
+		// 2. Admit only winning values against the shared candidate budget.
 		if err := admitted.merge(ctx, loaded, name); err != nil {
 			return nil, err
 		}
@@ -93,6 +96,7 @@ type sourceAdmission struct {
 }
 
 func (a *sourceAdmission) merge(ctx context.Context, loaded gosr.PropertySource, name string) error {
+	// 1. Bound enumeration before walking keys supplied by an extension.
 	keys := loaded.Keys()
 	if err := limits.Check(limits.Properties, int64(len(keys)), int64(a.policy.MaxProperties)); err != nil {
 		return err
@@ -104,6 +108,8 @@ func (a *sourceAdmission) merge(ctx context.Context, loaded gosr.PropertySource,
 		if err := gosr.ValidateKey(key); err != nil {
 			return err
 		}
+		// 2. A higher source already owns this exact key. Do not inspect the
+		// shadowed value or spend the candidate value budget on it.
 		if _, present := a.properties[key]; present {
 			continue
 		}
@@ -122,6 +128,8 @@ func (a *sourceAdmission) merge(ctx context.Context, loaded gosr.PropertySource,
 				Message: enumeratedPropertyMissingMessage,
 			}
 		}
+		// 3. Preserve explicit provenance and validate the winning value before
+		// adding it to the candidate visible to resolution.
 		if property.Origin.Source == "" {
 			property.Origin.Source = name
 		}

@@ -48,6 +48,7 @@ func discoveryOverlay(ctx context.Context, options Options) (maptypes.StringByte
 }
 
 func maskDiscoveryTree(ctx context.Context, root discoveryRoot, dir string, overlay maptypes.StringBytesMap) error {
+	// 1. Bound traversal by cancellation and the owning module.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -56,6 +57,7 @@ func maskDiscoveryTree(ctx context.Context, root discoveryRoot, dir string, over
 			return nil
 		}
 	}
+	// 2. Mask special destinations in memory; never open or replace them here.
 	for _, name := range []string{generatedFileName, annotationDependencyFileName} {
 		path := filepath.Join(dir, name)
 		if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
@@ -65,6 +67,7 @@ func maskDiscoveryTree(ctx context.Context, root discoveryRoot, dir string, over
 	if !root.recursive {
 		return nil
 	}
+	// 3. Mirror Go discovery exclusions while leaving actual selection to Go.
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		// An unmatched wildcard subtree must not become a new error source. Go
@@ -79,6 +82,8 @@ func maskDiscoveryTree(ctx context.Context, root discoveryRoot, dir string, over
 			continue
 		}
 		child := root
+		// Inspect the vendor directory itself, but do not recursively discover its
+		// packages unless the original root explicitly permits that traversal.
 		if name == vendorDirectoryName && !root.vendor {
 			child.recursive = false
 		}

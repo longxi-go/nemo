@@ -1,11 +1,15 @@
 {{define "object"}}{{$names := .Names}}{{with .Helper}}
+// {{.Name}} prepares a value candidate; callers publish it only after success.
 func {{.Name}}({{$names.Resolver}} {{$names.Environment}}.PropertyResolver, {{$names.Prefix}} string, {{$names.Next}} {{.Type}}, {{$names.Depth}} int) ({{.Type}}, error) {
+ // 1. Bound recursive traversal before descending into any field.
  if {{$names.Err}} := {{$names.Binding}}.CheckObjectDepth({{$names.Depth}}); {{$names.Err}} != nil {
  return {{$names.Next}}, &{{$names.Environment}}.Error{Code: {{$names.Environment}}.ConversionFailed, Key: {{$names.Prefix}}, Cause: {{$names.Err}}}
  }
+ // 2. Bind fields in declaration order while retaining explicitly skipped state.
  {{range .Fields -}}
  {
  {{if .Recursive}}
+ // Optional absent cycles terminate here instead of allocating indefinitely.
  {{$names.Present}}, {{$names.Err}} := {{$names.Binding}}.Present({{$names.Resolver}}, {{$names.Binding}}.Join({{$names.Prefix}}, {{quote .Key}}))
  if {{$names.Err}} != nil {
     return {{$names.Next}}, {{$names.Err}}
@@ -46,6 +50,7 @@ func {{.Name}}({{$names.Resolver}} {{$names.Environment}}.PropertyResolver, {{$n
  }
  {{else -}}
  {{if .Pointer -}}
+ // Copy the old pointee into a value candidate; never mutate its storage in place.
  var {{$names.Current}} {{.Type}}
  if {{$names.Next}}.{{.Name}} != nil {
  {{$names.Current}} = *{{$names.Next}}.{{.Name}}
@@ -63,6 +68,7 @@ func {{.Name}}({{$names.Resolver}} {{$names.Environment}}.PropertyResolver, {{$n
  {{if .Recursive}} } {{end}}
  }
  {{end}}
+ // 3. Return the complete candidate without publishing it to the receiver.
  return {{$names.Next}}, nil
 }
 {{end}}{{end}}

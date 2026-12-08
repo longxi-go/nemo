@@ -55,6 +55,9 @@ func newIdentifiers(names []string) *identifiers {
 	return set
 }
 
+// take reserves each result immediately so later imports, helpers and locals
+// cannot shadow a name already chosen by this invocation. Numeric suffixes make
+// repeated collisions deterministic for the same allocation order.
 func (s *identifiers) take(preferred string) string {
 	name := preferred
 	for index := 1; s.used[name]; index++ {

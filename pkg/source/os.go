@@ -75,6 +75,7 @@ func (p osProvider) Fetch(ctx context.Context) (gosr.PropertySource, error) {
 
 func (p osProvider) properties(entries []string) (maptypes.PropertyMap, error) {
 	values := make(maptypes.PropertyMap)
+	// 1. Select ordinary prefixed entries before normalizing their names.
 	for _, entry := range entries {
 		name, value, ok := strings.Cut(entry, osAssignmentSeparator)
 		// Windows drive-directory entries start with '=' and have no ordinary
@@ -86,6 +87,8 @@ func (p osProvider) properties(entries []string) (maptypes.PropertyMap, error) {
 		if !matched {
 			continue
 		}
+		// 2. Normalize to exact property addresses and reject aliases instead of
+		// letting process-environment enumeration order select a winner.
 		key = strings.ToLower(key)
 		key = strings.ReplaceAll(key, osPropertySegmentSeparator, propertypath.Separator)
 		if err := gosr.ValidateKey(key); err != nil {

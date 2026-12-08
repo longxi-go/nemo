@@ -45,6 +45,8 @@ func Nested(r gosr.PropertyResolver, key string, required bool) (gosr.PropertyRe
 			Code: gosr.InvalidState,
 		}
 	}
+	// 1. Validate exact object input separately from descendant presence.
+	// Required applies to absence, while a present wrong kind always fails.
 	property, found, err := r.Lookup(key)
 	if err != nil {
 		return nil, err
@@ -69,6 +71,8 @@ func Nested(r gosr.PropertyResolver, key string, required bool) (gosr.PropertyRe
 	if !found {
 		return r, nil
 	}
+	// 2. Replace only the earlier projected branch; original exact source
+	// addresses continue to outrank the binding projection.
 	projected := make(maptypes.PropertyMap)
 	base := r
 	if parent, ok := r.(objectResolver); ok {
@@ -81,6 +85,7 @@ func Nested(r gosr.PropertyResolver, key string, required bool) (gosr.PropertyRe
 			}
 		}
 	}
+	// 3. Return the composed view only after collision and budget checks pass.
 	if err := projectObject(key, property.Value, property.Origin, projected); err != nil {
 		return nil, err
 	}
@@ -116,12 +121,15 @@ type objectProjection struct {
 }
 
 func (p *objectProjection) members(prefix string, value gosr.Value) error {
+	// 1. Sort members so the first collision diagnostic is reproducible.
 	fields := value.Fields()
 	members := make([]string, 0, len(fields))
 	for member := range fields {
 		members = append(members, member)
 	}
 	sort.Strings(members)
+	// 2. Admit every address, including intermediate objects, into one table
+	// before descending. Literal dots can otherwise hide path collisions.
 	for _, member := range members {
 		address := Join(prefix, member)
 		if err := gosr.ValidateKey(address); err != nil {

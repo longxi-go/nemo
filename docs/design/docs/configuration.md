@@ -76,7 +76,8 @@ OS prefix matching is case-sensitive. Matching names lose the prefix, become
 lowercase and replace each underscore with a dot. For example, prefix `APP_`
 maps `APP_DATABASE_HOST` to `database.host`. Values remain strings, including
 empty strings. Two names mapping to one key cause an error. An empty prefix
-includes the entire process environment.
+includes all ordinary named entries. Unnamed entries, including Windows
+drive-directory pseudo-variables, are excluded before prefix matching.
 
 ### Decoder registries {#decoder-catalogs}
 

@@ -35,6 +35,7 @@ const (
 var templateSources embed.FS
 
 func renderModels(models []preparedPackage) ([]output, error) {
+	// 1. Parse strict templates once; missing model data is an error, not empty Go.
 	t, err := render.ParseFS(templateSources, template.FuncMap{
 		quoteTemplateFunc:      strconv.Quote,
 		objectViewTemplateFunc: objectView,
@@ -44,6 +45,8 @@ func renderModels(models []preparedPackage) ([]output, error) {
 		return nil, err
 	}
 	var outputs []output
+	// 2. Validate semantic choices before they select a template branch. A failure
+	// discards all prepared artifacts; publication belongs to a later pipeline step.
 	for _, prepared := range models {
 		if err := prepared.model.validate(); err != nil {
 			return nil, err

@@ -25,6 +25,9 @@ const (
 	unmarshalTextMethod = "UnmarshalText"
 )
 
+// hasText recognizes the exact UnmarshalText([]byte) error method shape without
+// invoking it. The pointer method set includes both pointer and value receivers;
+// merely sharing the method name is insufficient for generated generic constraints.
 func hasText(t *types.Named) bool {
 	obj, _, _ := types.LookupFieldOrMethod(types.NewPointer(t), true, t.Obj().Pkg(), unmarshalTextMethod)
 	if _, ok := obj.(*types.Func); !ok {
@@ -41,6 +44,8 @@ func hasText(t *types.Named) bool {
 		types.Identical(sig.Results().At(0).Type(), types.Universe.Lookup(errorTypeName).Type())
 }
 
+// externalBindable delegates only foreign named types to their public contract.
+// Local structs are modeled here even if their method set includes bootstrap stubs.
 func externalBindable(t *types.Named, pkg *types.Package, contract *types.Interface) bool {
 	if t.Obj().Pkg() == pkg {
 		return false

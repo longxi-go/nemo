@@ -44,6 +44,9 @@ func packageErrors(pkgs []*packages.Package) error {
 	return packageload.Errors(phaseTypeValidation, pkgs)
 }
 
+// validate type-checks exactly the formatted overlay intended for publication.
+// Masked destinations are rechecked before type errors are accepted, so an
+// in-memory safety placeholder never authorizes an unsafe on-disk artifact.
 func validate(ctx context.Context, o Options, overlay maptypes.StringBytesMap) error {
 	pkgs, err := packageload.Load(loadConfig(ctx, o, overlay), roots(o)...)
 	if err != nil {

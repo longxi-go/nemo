@@ -63,6 +63,8 @@ func (p parser) validateSyntax(text string, depth int) error {
 
 // bounds scans balanced placeholders before evaluation, including unused defaults.
 func (p parser) bounds(text string, start int) (int, int, error) {
+	// 1. Track nested delimiters, including escaped literal placeholders,
+	// until the matching suffix of the outer expression is reached.
 	level, colon := 0, -1
 	for i := start; i < len(text); i++ {
 		if err := p.checkAt(i - start); err != nil {
@@ -87,6 +89,8 @@ func (p parser) bounds(text string, start int) (int, int, error) {
 			}
 			level--
 		}
+		// 2. Only the first outer separator divides key and default; nested
+		// separators and later colons belong to their respective text.
 		if strings.HasPrefix(text[i:], gosr.PlaceholderDefaultSeparator) && level == 0 && colon < 0 {
 			colon = i
 		}

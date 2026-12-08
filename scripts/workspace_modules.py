@@ -107,12 +107,16 @@ def check(root: Path, workspace: Path | None = None, *, write: bool = False) -> 
     root = root.resolve(strict=True)
     env = verification_environment()
     go = env.get("GO", "go")
+    # 1. Default checks use published dependencies. Explicit source mappings
+    # are confined to a temporary modfile in the workspace branch below.
     if workspace is None:
         run([go, "mod", "tidy", *([] if write else ["-diff"])], root, env)
         run([go, "mod", "verify"], root, env)
         return
     sources = workspace_sources(workspace, env)
     selected = set(sources)
+    # 2. Compare module structure and external checksums independently of
+    # temporary replacements and hashes for selected local modules.
     with source_module(root, sources, env) as modfile:
         before = metadata_without_replacements(root / "go.mod")
         before_sum = external_checksums(root / "go.sum", selected)
@@ -121,13 +125,16 @@ def check(root: Path, workspace: Path | None = None, *, write: bool = False) -> 
         sumfile = modfile.with_suffix(".sum")
         after_sum = external_checksums(sumfile, selected)
         if write:
-            # The first tidy validated recorded hashes. Recreate the temporary sum
-            # so Go also canonicalizes unchanged entries before they are written.
+            # 3. Only explicit write mode rebuilds canonical checksums. The first
+            # tidy verified recorded hashes; recreating the temporary sum also
+            # canonicalizes unchanged entries before they are written.
             sumfile.unlink(missing_ok=True)
             run([go, "mod", "tidy", f"-modfile={modfile}"], root, env)
             after_sum = external_checksums(sumfile, selected)
         run([go, "mod", "tidy", f"-modfile={modfile}", "-diff"], root, env)
         run([go, "mod", "verify", f"-modfile={modfile}"], root, env)
+        # 4. Remove temporary replacements before any tracked metadata write;
+        # read-only mode reports differences without changing the repository.
         replacements = read_module(modfile).get("Replace") or []
         if replacements:
             run([go, "mod", "edit", f"-modfile={modfile}", *(

@@ -29,6 +29,8 @@ import (
 // MapObjects reads an exact object first, retaining literal map member names.
 // Otherwise flat descendants are grouped at their first dot. Flat addresses
 // cannot recover dots that belonged to an original map key before normalization.
+// r must be non-nil and key is the collection address. required rejects only
+// absence; a present empty object yields a non-nil empty map. Pin r for related reads.
 func MapObjects(r gosr.PropertyResolver, key string, required bool) (maptypes.StringMap[ObjectInput], error) {
 	if r == nil {
 		return nil, &gosr.Error{
@@ -77,6 +79,8 @@ func exactObjectMap(r gosr.PropertyResolver, key string, property gosr.Property)
 }
 
 func flatObjectMap(r gosr.PropertyResolver, key string, required bool) (maptypes.StringMap[ObjectInput], error) {
+	// 1. Bound and group matching addresses while preserving their provenance.
+	// The first relative segment selects the element; no numeric index is inferred.
 	groups := make(maptypes.StringMap[maptypes.PropertyMap])
 	keys := r.Keys()
 	if err := limits.Check(limits.Properties, int64(len(keys)), int64(limits.DefaultProperties)); err != nil {
@@ -104,6 +108,7 @@ func flatObjectMap(r gosr.PropertyResolver, key string, required bool) (maptypes
 		}
 		groups[member][address] = value
 	}
+	// 2. Distinguish an absent optional collection from a present collection.
 	if len(groups) == 0 {
 		if required {
 			return nil, &gosr.Error{
@@ -113,6 +118,8 @@ func flatObjectMap(r gosr.PropertyResolver, key string, required bool) (maptypes
 		}
 		return nil, nil
 	}
+	// 3. Give each element an isolated binding view. Resolve still delegates
+	// absolute references to the enclosing resolver.
 	out := make(maptypes.StringMap[ObjectInput], len(groups))
 	for member, properties := range groups {
 		prefix := Join(key, member)

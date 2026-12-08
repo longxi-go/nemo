@@ -45,6 +45,8 @@ func validateYAMLNumbers(node *yaml.Node, depth int) error {
 }
 
 func (v *yamlPreflight) visit(node *yaml.Node, depth int) error {
+	// 1. Reject cycles on the active path, but memoize completed visits by
+	// depth because the same alias may be legal at one depth and too deep at another.
 	if node == nil || depth > maxDocumentDepth || v.active[node] {
 		return decodeError(nil)
 	}
@@ -57,6 +59,8 @@ func (v *yamlPreflight) visit(node *yaml.Node, depth int) error {
 	}
 	v.active[node] = true
 	defer delete(v.active, node)
+	// 2. Aliases retain the referenced value depth. Mapping keys are validated
+	// by decoding/normalization; this walk bounds and checks value nodes.
 	if node.Kind == yaml.AliasNode {
 		if err := v.visit(node.Alias, depth); err != nil {
 			return err
@@ -74,6 +78,8 @@ func (v *yamlPreflight) visit(node *yaml.Node, depth int) error {
 			}
 		}
 	}
+	// 3. Cache only fully checked subgraphs; active-path entries are deferred
+	// cleanup so every failure unwinds without leaving a false cycle.
 	v.visited[key] = true
 	return nil
 }

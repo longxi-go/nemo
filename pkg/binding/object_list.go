@@ -28,6 +28,8 @@ const (
 
 // ListObjects accepts an exact list of objects. Missing optional input is nil;
 // an explicit empty list is non-nil. CSV and flat numeric keys are not object lists.
+// r must be non-nil and key is the collection address. required rejects absence;
+// every present element must be an object. Pin r before a group of related reads.
 func ListObjects(r gosr.PropertyResolver, key string, required bool) ([]ObjectInput, error) {
 	if r == nil {
 		return nil, &gosr.Error{

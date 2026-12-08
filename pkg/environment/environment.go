@@ -47,6 +47,8 @@ type Environment struct {
 // options are applied in order and may not be nil. Providers retain ownership
 // of external clients; New neither starts Watch nor takes over client shutdown.
 func New(ctx context.Context, options ...Option) (*Environment, error) {
+	// 1. Apply bootstrap options before discovery so discovered sources use the
+	// final profiles and resource policy.
 	e := &Environment{
 		writer:   make(refreshGate, 1),
 		limits:   limits.Default(),
@@ -64,6 +66,7 @@ func New(ctx context.Context, options ...Option) (*Environment, error) {
 	if len(effective) == 0 {
 		effective = e.defaults
 	}
+	// 2. Append discovered files after explicit providers to preserve precedence.
 	for _, discovery := range e.discoveries {
 		discovery.Profiles = slices.Clone(effective)
 		discovery.Limits = e.limits
@@ -76,6 +79,8 @@ func New(ctx context.Context, options ...Option) (*Environment, error) {
 	if err := limits.Check(limits.Sources, int64(len(e.providers)), int64(e.limits.MaxSources)); err != nil {
 		return nil, err
 	}
+	// 3. Publish the first generation only after complete preparation succeeds;
+	// construction does not emit a change notification.
 	candidate, err := e.prepare(ctx, 1)
 	if err != nil {
 		return nil, err

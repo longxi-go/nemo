@@ -10,7 +10,10 @@ func (*{{.Name}}) PropertyPrefix() string {
 }
 
 // BindProperties replaces the target only after all fields bind successfully.
+// prefix is used as supplied; binding.Bind selects PropertyPrefix when needed.
+// The resolver is read-only. External binders must avoid mutating shared state.
 func ({{$names.Target}} *{{.Name}}) BindProperties({{$names.Resolver}} {{$names.Environment}}.PropertyResolver, {{$names.Prefix}} string) error {
+ // 1. Reject invalid inputs before reading configuration or preparing a candidate.
  if {{$names.Target}} == nil || {{$names.Resolver}} == nil {
  return &{{$names.Environment}}.Error{
  Code: {{$names.Environment}}.InvalidState,
@@ -21,11 +24,13 @@ func ({{$names.Target}} *{{.Name}}) BindProperties({{$names.Resolver}} {{$names.
  return {{$names.Err}}
  }
  }
+ // 2. Capture one snapshot when supported and bind into replacement storage.
  {{$names.Resolver}} = {{$names.Binding}}.Pin({{$names.Resolver}})
  {{$names.Next}}, {{$names.Err}} := {{.Helper}}({{$names.Resolver}}, {{$names.Prefix}}, *{{$names.Target}}, 0)
  if {{$names.Err}} != nil {
  return {{$names.Err}}
  }
+ // 3. Publish only after the complete candidate succeeds.
  *{{$names.Target}} = {{$names.Next}}
  return nil
 }

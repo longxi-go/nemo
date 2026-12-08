@@ -30,6 +30,8 @@ const (
 // read rejects special files before opening and checks the opened descriptor too.
 // Concurrent replacement between Stat and Open remains possible.
 func (p fileProvider) read(ctx context.Context) (data []byte, err error) {
+	// 1. Reject known special files before opening. The descriptor check below
+	// verifies the opened target, but cannot make Stat and Open atomic.
 	info, err := os.Stat(p.path)
 	if err != nil {
 		return nil, err
@@ -41,6 +43,8 @@ func (p fileProvider) read(ctx context.Context) (data []byte, err error) {
 	if err != nil {
 		return nil, err
 	}
+	// 2. Own the descriptor through every exit, retaining a close failure even
+	// if a read or validation failure has already occurred.
 	defer func() {
 		err = errors.Join(err, file.Close())
 	}()
@@ -54,6 +58,8 @@ func (p fileProvider) read(ctx context.Context) (data []byte, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	// 3. Read one byte beyond the budget to distinguish an exact-limit file
+	// from an oversized document without loading the entire oversized file.
 	data, err = io.ReadAll(io.LimitReader(file, p.limits.MaxDocumentBytes+1))
 	if err != nil {
 		return nil, err

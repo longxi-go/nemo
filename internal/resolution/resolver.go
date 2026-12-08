@@ -58,12 +58,16 @@ func NewWithPolicy(ctx context.Context, raw maptypes.PropertyMap, policy limits.
 	if err := limits.Check(limits.Properties, int64(len(raw)), int64(policy.MaxProperties)); err != nil {
 		return nil, err
 	}
+	// 1. Bound the selected raw generation before recursive expansion allocates
+	// output. The input map remains caller-owned and is never modified.
 	input := admission.New(ctx, policy, false)
 	for key, property := range raw {
 		if err := input.Property(key, property.Value); err != nil {
 			return nil, err
 		}
 	}
+	// 2. Keep completed values and active dependencies separate so memoization
+	// cannot hide cycles or publish partial properties.
 	r := &Resolver{
 		properties: make(maptypes.PropertyMap, len(raw)),
 		heights:    make(maptypes.StringMap[int], len(raw)),
@@ -81,6 +85,8 @@ func NewWithPolicy(ctx context.Context, raw maptypes.PropertyMap, policy limits.
 		}
 		r.keys = append(r.keys, key)
 	}
+	// 3. Resolve every selected key in deterministic order, including properties
+	// that no consumer has requested yet. Any failure rejects the whole resolver.
 	slices.Sort(r.keys)
 	for _, key := range r.keys {
 		if _, _, err := e.property(key); err != nil {

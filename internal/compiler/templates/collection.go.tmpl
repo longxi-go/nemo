@@ -1,12 +1,15 @@
 {{define "collection"}}{{$names := .Names}}{{with .Field}}
+// Read collection presence before allocating replacement storage.
 {{$names.Inputs}}, {{$names.Err}} := {{$names.Binding}}.{{if .Mode.IsList}}ListObjects{{else}}MapObjects{{end}}({{$names.Resolver}}, {{$names.Binding}}.Join({{$names.Prefix}}, {{quote .Key}}), {{.Required}})
 if {{$names.Err}} != nil {
     return {{$names.Next}}, {{$names.Err}}
 }
 var {{$names.Value}} {{.Type}}
+// Missing optional input stays nil; an explicit empty collection stays non-nil.
 if {{$names.Inputs}} != nil {
 {{$names.Value}} = make({{.Type}}, len({{$names.Inputs}}))
 {{if .Mode.IsMap}}
+// Stable key order makes the first element failure reproducible.
 {{$names.Keys}} := make([]string, 0, len({{$names.Inputs}}))
 for {{$names.Index}} := range {{$names.Inputs}} {
     {{$names.Keys}} = append({{$names.Keys}}, {{$names.Index}})
@@ -26,12 +29,14 @@ if {{$names.Err}} := {{$names.Binding}}.CheckObjectDepth({{$names.Depth}}+1); {{
     Cause: {{$names.Err}},
 })
 }
+// External binders receive fresh storage; no prior element state is shared.
 var {{$names.Item}} {{.Type}}
 {{if .Pointer}}{{$names.Item}} = {{.Helper}}({{$names.Item}}){{end}}
 if {{$names.Err}} := {{$names.Item}}.BindProperties({{$names.Scoped}}.Resolver, {{$names.Scoped}}.Prefix); {{$names.Err}} != nil {
 return {{$names.Next}}, {{$names.Scoped}}.Wrap({{$names.Err}})
 }
 {{else}}
+// Each local element starts at zero and is assigned only after binding succeeds.
 var {{$names.Current}} {{.Base}}
 {{$names.Item}}, {{$names.Err}} := {{.Helper}}({{$names.Scoped}}.Resolver, {{$names.Scoped}}.Prefix, {{$names.Current}}, {{$names.Depth}}+1)
 if {{$names.Err}} != nil {

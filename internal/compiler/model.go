@@ -14,6 +14,10 @@
 
 package compiler
 
+// fieldModel is a validated template input, not a runtime binding descriptor.
+// HasDefault distinguishes absence from an explicit empty string; Element is set
+// only for object collections. Recursive marks local pointer cycles that need
+// presence-aware traversal rather than unconditional allocation.
 type fieldModel struct {
 	Name       string
 	Key        string
@@ -57,6 +61,9 @@ type preparedPackage struct {
 	file  File
 }
 
+// objectModel describes one object collection element. External selects its
+// existing binder; otherwise Base and Helper describe generated local binding.
+// Pointer preserves the element shape independently of its underlying struct.
 type objectModel struct {
 	Type     string
 	Base     string

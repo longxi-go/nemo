@@ -28,7 +28,8 @@ type (
 	Decoder interface {
 		// Decode converts one complete document to normalized property addresses.
 		// File/network ownership stays with the provider; shared decoder instances
-		// must support concurrent calls.
+		// must support concurrent calls. The input is borrowed for this call;
+		// returned maps must be detached from mutable decoder state.
 		Decode([]byte) (maptypes.ValueMap, error)
 	}
 

@@ -36,7 +36,9 @@ const (
 	checkCommand    = "check"
 )
 
-// Run implements a testable CLI with caller-owned cancellation and diagnostics.
+// Run parses one generate or check command and writes resulting artifact paths.
+// ctx and out must be non-nil; args excludes the executable name. The caller
+// owns cancellation and the output stream, including any close operation.
 func Run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 || (args[0] != generateCommand && args[0] != checkCommand) {
 		return errors.New(usageMessage)

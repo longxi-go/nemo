@@ -33,6 +33,8 @@ type Budget struct {
 	byteLimit    int64
 }
 
+// New creates a candidate-local, non-concurrent budget. ctx must be non-nil,
+// policy must already be validated, and resolved selects the expanded-byte budget.
 func New(ctx context.Context, policy limits.Policy, resolved bool) *Budget {
 	resource, maximum := limits.ValueBytes, policy.MaxValueBytes
 	if resolved {
@@ -46,6 +48,7 @@ func New(ctx context.Context, policy limits.Policy, resolved bool) *Budget {
 	}
 }
 
+// Bytes charges a nonnegative byte count; a failure leaves the byte count unchanged.
 func (b *Budget) Bytes(count int) error {
 	if err := b.ctx.Err(); err != nil {
 		return err
@@ -65,6 +68,8 @@ func (b *Budget) Bytes(count int) error {
 	return nil
 }
 
+// Property charges an address and its value tree against this shared budget.
+// A failed traversal may consume budget; discard the candidate after failure.
 func (b *Budget) Property(key string, value gosr.Value) error {
 	if err := b.Bytes(len(key)); err != nil {
 		return err
@@ -94,7 +99,9 @@ func (b *Budget) admit(value gosr.Value, depth int) error {
 	return nil
 }
 
+// Value counts every occurrence, including repeated immutable subvalues.
 func (b *Budget) Value(value gosr.Value) error {
+	// 1. Admit the root before allocating traversal work.
 	if err := b.admit(value, 0); err != nil {
 		return err
 	}
@@ -103,6 +110,8 @@ func (b *Budget) Value(value gosr.Value) error {
 			value: value,
 		},
 	}
+	// 2. Check each container width before enqueueing children. Admitted child
+	// frames already count toward the shared node total while waiting in the stack.
 	for len(stack) > 0 {
 		current := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]

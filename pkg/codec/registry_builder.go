@@ -45,6 +45,8 @@ func (b *RegistryBuilder) register(definitions []Definition) error {
 	if b == nil {
 		return registryError(gosr.InvalidState)
 	}
+	// 1. Stage the entire batch separately so an invalid alias cannot leave
+	// earlier definitions partially registered.
 	additions := make(maptypes.StringMap[Decoder])
 	for _, definition := range definitions {
 		if definition.Decoder == nil {
@@ -68,6 +70,7 @@ func (b *RegistryBuilder) register(definitions []Definition) error {
 			additions[name] = definition.Decoder
 		}
 	}
+	// 2. Commit only after all names are valid and unique in both namespaces.
 	if b.decoders == nil {
 		b.decoders = make(maptypes.StringMap[Decoder])
 	}

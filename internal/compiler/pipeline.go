@@ -42,7 +42,9 @@ func generationSteps() []pipeline.Step[*generation] {
 	}
 }
 
-// Run executes fixed private stages; Inspect follows identical validation without writes.
+// Run executes the fixed private stages. A true inspect argument validates and
+// describes prospective output without writes or a stale-output error, even when
+// options.Check is set. A returned report alone does not prove publication.
 func Run(ctx context.Context, options Options, inspect bool) (Report, error) {
 	g := generation{
 		options: options,

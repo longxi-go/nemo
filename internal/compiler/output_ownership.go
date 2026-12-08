@@ -26,7 +26,9 @@ const (
 
 // Discovery must enforce output ownership before overlays hide an existing file.
 // All read-only modes use this check too; a successful check must not endorse a
-// symlink destination that the shared committer would refuse to replace.
+// symlink destination that the shared committer would refuse to replace. A missing
+// path returns nil, false, nil. Lstat avoids following symlinks or reading FIFOs;
+// callers must still serialize filesystem writers with generation.
 func readGeneratedOutput(path string) ([]byte, bool, error) {
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {

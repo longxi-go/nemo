@@ -36,6 +36,7 @@ type flattenFunc = func(string, any, int) error
 // Flatten translates parser-owned maps into atomic dotted addresses. Objects
 // inside lists stay objects; empty objects stay addressable values.
 func Flatten(input any) (maptypes.ValueMap, error) {
+	// 1. Require a document object; arrays are supported only as property values.
 	root, ok := input.(maptypes.StringAnyMap)
 	if !ok {
 		return nil, invalid()
@@ -46,6 +47,8 @@ func Flatten(input any) (maptypes.ValueMap, error) {
 		if depth > maxNestingDepth {
 			return invalid()
 		}
+		// 2. Flatten nonempty objects into exact dotted addresses while leaving
+		// lists and empty objects as atomic values.
 		if object, ok := input.(maptypes.StringAnyMap); ok && len(object) > 0 {
 			for key, v := range object {
 				if err := gosr.ValidateKey(key); err != nil {
@@ -64,6 +67,8 @@ func Flatten(input any) (maptypes.ValueMap, error) {
 		if err := gosr.ValidateKey(prefix); err != nil {
 			return err
 		}
+		// 3. Reject aliases before insertion; equal values do not make two
+		// declarations of one flattened address unambiguous.
 		if _, exists := result[prefix]; exists {
 			return invalid()
 		}

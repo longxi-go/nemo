@@ -37,9 +37,13 @@ const (
 	unsupportedTypeFormat                     = "unsupported type %s"
 )
 
+// decoder builds a typed decoder expression without executing application code.
+// scalarOnly limits recursive combinators to one container or pointer layer;
+// object collections are modeled separately before this fallback is reached.
 func (m *modeler) decoder(t types.Type, scalarOnly bool) (string, error) {
 	declared := t
 	t = types.Unalias(t)
+	// Semantic scalar types take precedence over their underlying Go kind.
 	if isDurationType(t) {
 		return m.names.Binding + goSelector + bindingDuration, nil
 	}

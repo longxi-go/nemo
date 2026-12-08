@@ -34,12 +34,14 @@ const (
 // A workspace can generate several modules at once. Cache notices by the
 // output owner's module directory so the generator's own notice cannot leak.
 func licenseGeneration(ctx context.Context, g *generation) error {
+	// 1. Associate each artifact with its source module, never the tool module.
 	modules := make(maptypes.StringMap[string], len(g.analysis.packages))
 	for _, pkg := range g.analysis.packages {
 		if pkg.Module != nil {
 			modules[pkg.PkgPath] = pkg.Module.Dir
 		}
 	}
+	// 2. Read each optional notice once, including a cached absence.
 	notices := make(maptypes.StringBytesMap)
 	for i := range g.outputs {
 		if err := ctx.Err(); err != nil {
@@ -59,6 +61,7 @@ func licenseGeneration(ctx context.Context, g *generation) error {
 			}
 			notices[dir] = notice
 		}
+		// Missing notices are allowed; malformed or unreadable existing notices fail.
 		if notice == nil {
 			continue
 		}

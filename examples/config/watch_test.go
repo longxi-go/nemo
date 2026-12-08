@@ -38,6 +38,8 @@ import (
 // TestGeneratedConfigWatch crosses the actual provider, codec, profile,
 // generated binder, candidate validator and notification boundaries.
 func TestGeneratedConfigWatch(t *testing.T) {
+	// 1. Compose a mutable remote source with profile files and validate every
+	// candidate through the same generated binder used by readers.
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	decoder, err := codec.ForFormat("yaml")
@@ -85,6 +87,8 @@ func TestGeneratedConfigWatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 2. Observe commits through events, retaining the initial snapshot to
+	// prove that later refreshes cannot mutate an earlier generation.
 	initial := owner.Snapshot()
 	assertBoundConfig(t, initial, 1, "remote-one", 9001)
 	done := make(chan error, 1)
@@ -106,6 +110,8 @@ func TestGeneratedConfigWatch(t *testing.T) {
 	assertBoundConfig(t, changed.New, 2, "remote-two", 9002)
 	assertBoundConfig(t, owner.Snapshot(), 2, "remote-two", 9002)
 
+	// 3. A typed validation error rejects preparation; delivery failure below
+	// instead follows a successful commit and must retain its new revision.
 	sendDocument(t, remote, "app:\n  name: invalid-update\n  port: not-an-integer\n  timeout: 1s\n")
 	err = await(t, reloads)
 	if !errors.Is(err, &gosr.Error{
@@ -137,6 +143,8 @@ func TestGeneratedConfigWatch(t *testing.T) {
 	}
 	assertBoundConfig(t, owner.Snapshot(), 3, "remote-three", 9003)
 	assertBoundConfig(t, initial, 1, "remote-one", 9001)
+	// 4. Join subscription shutdown and distinguish normal cancellation from
+	// an operational reload error.
 	cancel()
 	if err := await(t, done); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Watch cancellation = %v", err)

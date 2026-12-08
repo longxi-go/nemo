@@ -16,7 +16,8 @@ package compiler
 
 const preferredPointerHelper = "nemoNewPointer"
 
-// Share one collision-safe allocator for scalar and collection pointer bindings.
+// Share one collision-safe allocator for external nested objects and external
+// object collection elements. Scalar pointers use decoder combinators instead.
 func (m *modeler) pointerHelper() string {
 	if m.newPointer == "" {
 		m.newPointer = m.identifiers.take(preferredPointerHelper)

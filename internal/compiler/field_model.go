@@ -36,17 +36,21 @@ const (
 	requiredMustBeTrueOrFalseMessage    = "required must be true or false"
 )
 
+// field returns skip=true only for an explicitly excluded field. Other failures
+// retain the field name in the partial model for caller diagnostics.
 func (m *modeler) field(field *types.Var, rawTag string) (fieldModel, bool, error) {
 	value := fieldModel{
 		Name:   field.Name(),
 		Reader: m.names.Binding + goSelector + bindingRead,
 		Mode:   fieldModeRead,
 	}
+	// 1. Validate tag syntax before applying exclusion or field visibility rules.
 	if err := validateTags(rawTag); err != nil {
 		return value, false, err
 	}
 	tag := reflect.StructTag(rawTag)
 	key, hasKey := tag.Lookup(propertyTag)
+	// Explicit exclusion also permits embedded or unexported state to survive binding.
 	if key == skippedProperty {
 		return value, true, nil
 	}
@@ -56,6 +60,7 @@ func (m *modeler) field(field *types.Var, rawTag string) (fieldModel, bool, erro
 	if !field.Exported() {
 		return value, false, errors.New(unexportedBoundFieldMessage)
 	}
+	// Only an absent tag selects the inferred key; an explicit empty key is invalid.
 	if !hasKey {
 		key = strings.ToLower(field.Name())
 	}
@@ -63,6 +68,7 @@ func (m *modeler) field(field *types.Var, rawTag string) (fieldModel, bool, erro
 		return value, false, errors.New(invalidPropertyTagMessage)
 	}
 	value.Key = key
+	// 2. Preserve presence independently from text, including an empty default.
 	value.Default, value.HasDefault = tag.Lookup(defaultTag)
 	if value.HasDefault {
 		if err := validateDefault(field.Type(), value.Default, m.pkg.TypesSizes); err != nil {
@@ -75,6 +81,7 @@ func (m *modeler) field(field *types.Var, rawTag string) (fieldModel, bool, erro
 		}
 		value.Required = raw == requiredTrue
 	}
+	// 3. Model nested objects before choosing scalar and collection decoders.
 	if object, err := m.objectField(field.Type(), &value); object || err != nil {
 		return value, false, err
 	}
@@ -88,6 +95,8 @@ func (m *modeler) field(field *types.Var, rawTag string) (fieldModel, bool, erro
 	if named, ok := typ.(*types.Named); ok && hasText(named) {
 		value.Decoder, err = m.decoder(declared, false)
 	} else if mp, ok := typ.Underlying().(*types.Map); ok {
+		// ReadMap scopes properties by key and needs an element decoder, whereas
+		// named text types above consume one scalar property even with a map base.
 		if !types.Identical(mp.Key(), types.Typ[types.String]) {
 			return value, false, errors.New(mapsRequireStringKeysMessage)
 		}

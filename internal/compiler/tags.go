@@ -42,6 +42,8 @@ func validateTags(raw string) error {
 		if raw == "" {
 			break
 		}
+		// 1. Validate every key, including unrelated tags, before reflect.StructTag
+		// can silently treat malformed or duplicate metadata as absent.
 		name, rest, found := strings.Cut(raw, tagValueSeparator)
 		if !found || name == "" {
 			return errors.New(malformedStructTagMessage)
@@ -56,6 +58,7 @@ func validateTags(raw string) error {
 		if len(rest) == 0 || rest[0] != tagQuote {
 			return errors.New(tagValueMustBeQuotedMessage)
 		}
+		// 2. Find the closing unescaped quote; Unquote then validates escape syntax.
 		end := 1
 		for end < len(rest) {
 			if rest[end] == tagEscape {
@@ -73,6 +76,7 @@ func validateTags(raw string) error {
 		if _, err := strconv.Unquote(rest[:end+1]); err != nil {
 			return errors.New(invalidQuotedTagMessage)
 		}
+		// 3. Require a separator so adjacent quoted tags cannot merge unnoticed.
 		raw = rest[end+1:]
 		if raw != "" && raw[0] != tagSeparator[0] {
 			return errors.New(tagsRequireSeparationMessage)

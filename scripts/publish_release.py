@@ -85,17 +85,21 @@ def wait_for_latest(repository: str, tag: str) -> bool:
 
 def publish(repository: str, payload: dict, commit: str) -> bool:
     """Reuse matching published content; never edit notes or retry uncertain writes."""
+    # 1. Recheck the immutable tag target immediately before publication.
     tag = payload["tag_name"]
     prefix = f"repos/{repository}"
     tag_ref = quote(f"refs/tags/{tag}", safe="")
     if github_api(f"{prefix}/commits/{tag_ref}").get("sha") != commit:
         raise ValueError(f"Release tag {tag} no longer matches checked commit {commit}")
+    # 2. Create only on a confirmed absence. An uncertain write is not retried,
+    # and existing release content is verified rather than edited.
     try:
         published = github_api(f"{prefix}/releases/tags/{tag}")
     except GitHubError as error:
         if error.status != 404:
             raise
         published = github_api(f"{prefix}/releases", payload=payload)
+    # 3. Verify maintained fields before observing Latest propagation.
     for field in ("tag_name", "name", "body", "draft", "prerelease"):
         if published.get(field) != payload[field]:
             raise ValueError(f"Published release {tag} does not match maintained {field}")

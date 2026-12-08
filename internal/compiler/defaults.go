@@ -31,7 +31,10 @@ const (
 	targetIntegerWidthIsUnavailableMessage         = "target integer width is unavailable"
 )
 
+// validateDefault checks literals at generation time where their semantics are
+// known. User-defined text unmarshalling remains a runtime responsibility.
 func validateDefault(t types.Type, raw string, sizes types.Sizes) error {
+	// 1. Recognize semantic scalar types before inspecting their representation.
 	t = types.Unalias(t)
 	if named, ok := t.(*types.Named); ok {
 		if hasText(named) {
@@ -42,10 +45,12 @@ func validateDefault(t types.Type, raw string, sizes types.Sizes) error {
 			return err
 		}
 	}
+	// 2. Recurse through pointers and CSV list items using the same scalar rules.
 	switch typ := t.Underlying().(type) {
 	case *types.Pointer:
 		return validateDefault(typ.Elem(), raw, sizes)
 	case *types.Slice:
+		// An explicitly empty list default denotes zero items, not one empty item.
 		if raw == "" {
 			return nil
 		}
@@ -60,6 +65,7 @@ func validateDefault(t types.Type, raw string, sizes types.Sizes) error {
 		}
 		return nil
 	case *types.Basic:
+		// 3. Use the target architecture for machine-sized integers, not the host.
 		bits := 64
 		switch typ.Kind() {
 		case types.Int8, types.Uint8:
