@@ -27,7 +27,10 @@ func (*Config) PropertyPrefix() string {
 }
 
 // BindProperties replaces the target only after all fields bind successfully.
+// prefix is used as supplied; binding.Bind selects PropertyPrefix when needed.
+// The resolver is read-only. External binders must avoid mutating shared state.
 func (target *Config) BindProperties(resolver gosr.PropertyResolver, prefix string) error {
+	// 1. Reject invalid inputs before reading configuration or preparing a candidate.
 	if target == nil || resolver == nil {
 		return &gosr.Error{
 			Code: gosr.InvalidState,
@@ -38,16 +41,20 @@ func (target *Config) BindProperties(resolver gosr.PropertyResolver, prefix stri
 			return err
 		}
 	}
+	// 2. Capture one snapshot when supported and bind into replacement storage.
 	resolver = binding.Pin(resolver)
 	next, err := nemoBindConfig(resolver, prefix, *target, 0)
 	if err != nil {
 		return err
 	}
+	// 3. Publish only after the complete candidate succeeds.
 	*target = next
 	return nil
 }
 
+// nemoBindConfig prepares a value candidate; callers publish it only after success.
 func nemoBindConfig(resolver gosr.PropertyResolver, prefix string, next Config, depth int) (Config, error) {
+	// 1. Bound recursive traversal before descending into any field.
 	if err := binding.CheckObjectDepth(depth); err != nil {
 		return next, &gosr.Error{
 			Code:  gosr.ConversionFailed,
@@ -55,6 +62,7 @@ func nemoBindConfig(resolver gosr.PropertyResolver, prefix string, next Config, 
 			Cause: err,
 		}
 	}
+	// 2. Bind fields in declaration order while retaining explicitly skipped state.
 	{
 
 		value, err := binding.Read(resolver, binding.Join(prefix, "name"), binding.ReadOptions{
@@ -82,5 +90,6 @@ func nemoBindConfig(resolver gosr.PropertyResolver, prefix string, next Config, 
 
 	}
 
+	// 3. Return the complete candidate without publishing it to the receiver.
 	return next, nil
 }

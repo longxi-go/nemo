@@ -4,8 +4,8 @@ go 1.27.0
 
 require (
 	github.com/gin-gonic/gin v1.12.0
-	github.com/longxi-go/gosr v0.4.1
-	github.com/longxi-go/nemo v0.4.1
+	github.com/longxi-go/gosr v0.4.2
+	github.com/longxi-go/nemo v0.4.2
 )
 
 require (
