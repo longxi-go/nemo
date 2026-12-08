@@ -9,8 +9,8 @@ import (
 
 // +annotation:import:path="consumer/schema"
 
-// +at:policy.Marked:enabled=false
-// +at:policy.Marked
+// +at:custom:policy.Marked:enabled=false
+// +at:custom:policy.Marked
 // +at:props:ConfigurationProperties:prefix=company.platform.services.orders
 type Config struct {
 	Port int `property:"port" default:"8080"`

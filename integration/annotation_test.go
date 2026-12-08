@@ -93,7 +93,7 @@ func TestSourceAnnotationsValidateForeignSchemasAndFreshness(t *testing.T) {
 		t.Fatalf("invalid foreign annotation was ignored: %v", err)
 	}
 	write(t, schema, original)
-	write(t, filepath.Join(dir, "other.go"), "package consumer\n// +at:audit.Audited:label=other\ntype Other struct{}\n")
+	write(t, filepath.Join(dir, "other.go"), "package consumer\n// +at:custom:audit.Audited:label=other\ntype Other struct{}\n")
 	if _, err := codegen.Run(context.Background(), options); err == nil {
 		t.Fatal("annotation import escaped its source file scope")
 	}
@@ -102,7 +102,7 @@ func TestSourceAnnotationsValidateForeignSchemasAndFreshness(t *testing.T) {
 	}
 	authored := read(t, filepath.Join(dir, "config.go"))
 	authored = strings.ReplaceAll(authored, "// +annotation:import:alias=audit,path=\"consumer/schema\"\n", "")
-	authored = strings.ReplaceAll(authored, "// +at:audit.Audited:label=service\n", "")
+	authored = strings.ReplaceAll(authored, "// +at:custom:audit.Audited:label=service\n", "")
 	authored = strings.ReplaceAll(authored, "// +at:props:ConfigurationProperties:prefix=app\n", "")
 	write(t, filepath.Join(dir, "config.go"), authored)
 	options.Check = true

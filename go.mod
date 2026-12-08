@@ -5,8 +5,8 @@ go 1.27.0
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/longxi-go/golayout v0.1.4
-	github.com/longxi-go/gosr v0.4.2
-	github.com/longxi-go/gosr/tools v0.4.3
+	github.com/longxi-go/gosr v0.5.0
+	github.com/longxi-go/gosr/tools v0.5.0
 	github.com/magiconair/properties v1.8.10
 	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/mod v0.42.0

@@ -42,7 +42,7 @@ func TestBuiltinBindingsAndConfigurationReferenceForms(t *testing.T) {
 		},
 		{
 			name:       "full path",
-			properties: "+at:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties",
+			properties: "+at:props:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -54,7 +54,7 @@ func TestBuiltinBindingsAndConfigurationReferenceForms(t *testing.T) {
 			write(t, filepath.Join(dir, "schema/defs.go"), read(t, "testdata/source-annotations/defs.go.tmpl"))
 			source := read(t, "testdata/source-annotations/custom.go.tmpl")
 			source = strings.Replace(source, "// +annotation:import:alias=audit,path=\"consumer/schema\"\n", test.importLine, 1)
-			source = strings.Replace(source, "+at:audit.Audited", "+at:framework:Audited", 1)
+			source = strings.Replace(source, "+at:custom:audit.Audited", "+at:framework:Audited", 1)
 			source = strings.Replace(source, "+at:props:ConfigurationProperties", test.properties, 1)
 			write(t, filepath.Join(dir, "config.go"), source)
 			command(t, dir, "go", "mod", "tidy")

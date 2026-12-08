@@ -47,6 +47,10 @@ type Database struct {
 // +at:props:ConfigurationProperties:prefix=""
 ```
 
+所有注解用法均须采用 `+at:命名空间:注解引用`。自定义定义统一使用 `custom`，不限定包的类型名只查当前 Go 包，
+别名和完整路径引用也须保留命名空间。隐式 `value` 不对应 Go 字段，不能替代 `prefix`。
+`注解引用="x"` 是 `注解引用:value="x"` 的简写。
+
 ## 源码 Schema 与文件内导入 {#source-schemas}
 
 `+at:` 应用 Schema。短名与显式限定的引用解析为相同的包路径/类型身份，
@@ -70,8 +74,7 @@ type Config struct {
 | --- | --- |
 | 内置简写 | `+at:props:ConfigurationProperties:prefix=app` |
 | 命名空间与文件内别名 | `+at:props:cfg.ConfigurationProperties:prefix=app` |
-| 文件内别名 | `+at:cfg.ConfigurationProperties:prefix=app` |
-| 全限定引用 | `+at:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app` |
+| 全限定引用 | `+at:props:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app` |
 
 同一声明选择一种形式即可。一个内置命名空间可以包含多个框架包的定义。
 Nemo 包含 Gosr 标准目录（包括 `http`），无需额外配置即可校验
@@ -79,7 +82,9 @@ Nemo 包含 Gosr 标准目录（包括 `http`），无需额外配置即可校�
 共用身份和校验规则；Nemo 只为配置根生成绑定代码。
 `pkg/codegen.Options.Builtins` 接收附加框架绑定。
 多个生成器处理含有附加内置简写的源码时，应向各生成器提供相同目录。
-显式别名和全限定引用无须注册到内置目录。未知简写或冲突绑定会报错；
+自定义定义在 `custom` 下通过当前包类型名、显式别名或完整路径引用，无须注册内置目录。
+`self` 可显式声明为文件内别名，没有预定义含义。
+框架注解的显式引用必须属于对应命名空间的注册目录。未知简写或冲突绑定会报错；
 注册目录不会启用其他框架的行为。
 
 自定义包通过命名、非泛型的 Go 结构体声明 Schema。最小元数据使用
@@ -104,7 +109,8 @@ type Audited struct {
 
 属性类型由字段的 Go 类型决定，默认要求显式提供属性。`optional=true` 允许省略并保留缺失状态，
 不会补造零值；静态 `default` 仅填充省略的值。显式 false、零、空字符串和空列表仍是已提供值。
-只有显式命名为 `value` 的属性支持整值简写。`Target` 描述语义声明位置，接收者方法和接口方法
+整值简写统一绑定到 `value`；未声明时，它是可选的字符串元数据，不对应 Go 字段。
+显式声明的 `value` 保留其类型和省略策略。`Target` 描述语义声明位置，接收者方法和接口方法
 均属于 method，不暴露原始 AST 字段分类。嵌入不会继承属性或注解。
 `Repeatable` 允许重复应用，但不放宽使用方的唯一性约束。
 
@@ -116,7 +122,7 @@ package settings
 
 // +at:props:ConfigurationProperties:prefix=app
 // +at:ioc:Component
-// +at:audit.Audited:label=settings,enabled=false
+// +at:custom:audit.Audited:label=settings,enabled=false
 type Config struct {
     Port int `default:"8080"`
 }

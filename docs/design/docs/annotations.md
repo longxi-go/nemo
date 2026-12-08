@@ -51,6 +51,12 @@ the root:
 // +at:props:ConfigurationProperties:prefix=""
 ```
 
+All annotation applications require `+at:<namespace>:<reference>`. Custom schemas
+use `custom`; bare names resolve only in the current Go package, while aliases
+and full paths retain that namespace. An undeclared `value`
+is optional string metadata, not a Go field or a substitute for `prefix`.
+`Reference="x"` abbreviates `Reference:value="x"`.
+
 ## Source schemas and file-local imports {#source-schemas}
 
 `+at:` applies a schema. The short name and an explicitly qualified reference
@@ -76,8 +82,7 @@ schema spelling is also valid:
 | --- | --- |
 | Builtin shorthand | `+at:props:ConfigurationProperties:prefix=app` |
 | Namespace and file-local alias | `+at:props:cfg.ConfigurationProperties:prefix=app` |
-| File-local alias | `+at:cfg.ConfigurationProperties:prefix=app` |
-| Full reference | `+at:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app` |
+| Full reference | `+at:props:github.com/longxi-go/gosr/pkg/annotation/props.ConfigurationProperties:prefix=app` |
 
 Choose one form per declaration. A builtin namespace may contain definitions
 from several framework packages. Nemo includes Gosr's standard catalogs, including
@@ -86,8 +91,11 @@ from several framework packages. Nemo includes Gosr's standard catalogs, includi
 validates these declarations but generates binding only for configuration roots;
 `pkg/codegen.Options.Builtins` accepts additional framework bindings. When several
 generators process source containing additional builtin shorthand, supply the
-same catalogs to each generator. Explicit aliases and full references require no
-builtin registration. Unknown short names and conflicting bindings are errors;
+same catalogs to each generator. Bare references under `custom` resolve only in
+the current Go package; custom schemas require no builtin registration. An explicit
+`self` import remains a file-local alias with no predefined meaning. Explicit framework
+references must match a definition in their registered namespace. Unknown short
+names and conflicting bindings are errors;
 registration does not activate another framework's behavior.
 
 A custom package declares schemas as named, nongeneric Go structs. Minimal metadata
@@ -113,8 +121,9 @@ type Audited struct {
 A field's Go type supplies its property type. Required presence is the default;
 `optional=true` preserves omission without inventing a zero value, and a static
 `default` fills omission only. Explicit false, zero, empty string and empty list
-remain supplied values. Only an explicitly named `value` attribute permits
-whole-value shorthand. `Target` describes semantic declarations, including
+remain supplied values. Whole-value shorthand binds to `value`; without an
+explicit declaration it is optional string metadata with no Go field. Explicit
+`value` declarations retain their type, requiredness and defaults. `Target` describes semantic declarations, including
 receiver and interface methods; it does not expose raw AST field categories.
 Embedding inherits neither attributes nor annotations. `Repeatable` permits
 repeated applications but does not relax a consumer's uniqueness rules.
@@ -127,7 +136,7 @@ package settings
 
 // +at:props:ConfigurationProperties:prefix=app
 // +at:ioc:Component
-// +at:audit.Audited:label=settings,enabled=false
+// +at:custom:audit.Audited:label=settings,enabled=false
 type Config struct {
     Port int `default:"8080"`
 }

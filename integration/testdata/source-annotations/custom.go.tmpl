@@ -4,7 +4,7 @@ package consumer
 import _ "github.com/longxi-go/nemo/pkg/binding"
 
 // +at:props:ConfigurationProperties:prefix=app
-// +at:audit.Audited:label=service
+// +at:custom:audit.Audited:label=service
 type Config struct {
 	Port int `property:"port" default:"8080"`
 }
